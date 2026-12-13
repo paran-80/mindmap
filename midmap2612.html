@@ -1,1 +1,2158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>마인드맵 스튜디오 - 자유로운 생각 정리</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Pretendard / Inter 폰트 -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- html2canvas (PNG 이미지 내보내기용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
+    <style>
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            background-color: #f8fafc;
+        }
+
+        /* 무한 도트 그리드 배경 */
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+            cursor: grab;
+            background-color: #f8fafc;
+            background-image: radial-gradient(#cbd5e1 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+            touch-action: none;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        /* 줌 & 팬 변환 레이어 */
+        #world {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform-origin: 0 0;
+            will-change: transform;
+        }
+
+        /* 연결선 SVG 레이어 */
+        #edges-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            overflow: visible;
+            pointer-events: none;
+        }
+
+        /* 노드 스타일 */
+        .mindmap-node {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            transition: box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.2s ease, border-radius 0.2s ease;
+            cursor: pointer;
+            z-index: 10;
+            min-width: 110px;
+            max-width: 320px;
+            word-break: keep-all;
+            overflow-wrap: break-word;
+        }
+
+        /* 사용자 지정 가로 너비 모드 */
+        .mindmap-node.node-custom-width {
+            max-width: none !important;
+        }
+
+        /* 원형(동그라미) 노드 전용 스타일 */
+        .mindmap-node.node-shape-circle {
+            border-radius: 9999px !important;
+            aspect-ratio: 1 / 1;
+            min-width: 96px;
+            max-width: 240px;
+            padding: 18px !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mindmap-node.node-shape-circle.node-custom-width {
+            aspect-ratio: auto;
+            max-width: none !important;
+        }
+
+        /* 좌우 가로 크기 조절 핸들 */
+        .resize-handle {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 8px;
+            height: 22px;
+            background-color: #ffffff;
+            border: 2px solid #4f46e5;
+            border-radius: 9999px;
+            cursor: ew-resize;
+            z-index: 35;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+            transition: transform 0.1s ease, background-color 0.1s ease;
+        }
+        .resize-handle:hover {
+            background-color: #4f46e5;
+            transform: translateY(-50%) scale(1.15);
+        }
+        .resize-handle-left { left: -5px; }
+        .resize-handle-right { right: -5px; }
+
+        .mindmap-node:hover {
+            z-index: 20;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+        }
+
+        .mindmap-node.selected {
+            z-index: 30;
+            outline: 3px solid rgba(59, 130, 246, 0.55);
+            outline-offset: 2px;
+        }
+
+        /* 마우스 드래그 다중 선택 박스 (Marquee Selection) */
+        #selection-box {
+            position: fixed;
+            border: 1.5px solid #4f46e5;
+            background-color: rgba(79, 70, 229, 0.12);
+            border-radius: 6px;
+            pointer-events: none;
+            z-index: 45;
+        }
+
+        .mindmap-node.dragging {
+            transition: none !important;
+            cursor: grabbing;
+            z-index: 50;
+            opacity: 0.92;
+        }
+
+        /* 노드 빠른 추가 버튼 (+) */
+        .quick-add-btn {
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.15s ease;
+        }
+
+        .mindmap-node:hover .quick-add-btn,
+        .mindmap-node.selected .quick-add-btn {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        /* 글래스모피즘 툴바 */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 6px -2px rgba(15, 23, 42, 0.04);
+        }
+
+        /* 인라인 편집 입력창 */
+        .node-editor {
+            background: transparent;
+            border: none;
+            outline: none;
+            text-align: center;
+            width: 100%;
+            resize: none;
+            font-family: inherit;
+            font-weight: inherit;
+            color: inherit;
+            line-height: 1.4;
+        }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- 상단 플로팅 헤더 & 메인 툴바 -->
+    <header class="fixed top-4 left-4 right-4 z-40 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- 좌측: 브랜드 및 맵 제목 -->
+        <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto">
+            <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-sm">
+                <i data-lucide="network" class="w-4 h-4"></i>
+            </div>
+            <div class="flex flex-col">
+                <input id="map-title-input" type="text" value="나의 아이디어 마인드맵" 
+                    class="font-bold text-sm sm:text-base text-slate-800 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none px-1 -ml-1 transition-colors w-40 sm:w-56"
+                    title="클릭하여 마인드맵 제목 수정" />
+                <span id="save-status" class="text-[11px] text-slate-400 px-1 flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> 자동 저장됨
+                </span>
+            </div>
+        </div>
+
+        <!-- 중앙: 핵심 액션 (실행취소, 다시실행, 자동정렬, 템플릿) -->
+        <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+            <button id="btn-undo" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 disabled:opacity-35 disabled:hover:bg-transparent transition-colors" title="실행 취소 (Ctrl+Z)">
+                <i data-lucide="undo-2" class="w-4 h-4"></i>
+            </button>
+            <button id="btn-redo" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 disabled:opacity-35 disabled:hover:bg-transparent transition-colors" title="다시 실행 (Ctrl+Y)">
+                <i data-lucide="redo-2" class="w-4 h-4"></i>
+            </button>
+
+            <div class="w-px h-5 bg-slate-200 mx-1"></div>
+
+            <button id="btn-auto-layout" class="px-3 py-1.5 rounded-xl hover:bg-indigo-50 text-indigo-600 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="트리 구조로 깔끔하게 자동 정렬">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>자동 정렬</span>
+            </button>
+
+            <!-- 전체 연결선(가지) 기본 스타일 설정 -->
+            <div class="relative">
+                <button id="btn-global-edge" class="px-3 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="전체 가지(연결선) 기본 스타일 및 형태 설정">
+                    <i data-lucide="git-branch" class="w-4 h-4 text-indigo-500"></i>
+                    <span class="hidden sm:inline">가지 스타일</span>
+                </button>
+                <div id="global-edge-menu" class="hidden absolute right-0 mt-2 w-72 glass-panel rounded-2xl p-4 shadow-xl z-50 border border-slate-200 space-y-3.5">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <span class="text-xs font-bold text-slate-800">전체 가지(연결선) 기본 설정</span>
+                        <button id="btn-reset-all-edges" class="text-[11px] text-indigo-600 hover:underline font-medium" title="개별 설정된 모든 가지 스타일을 기본값으로 초기화">모두 초기화</button>
+                    </div>
+
+                    <!-- 선 형태 선택 -->
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1.5">연결선 형태</label>
+                        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs">
+                            <button data-edge-type="bezier" class="global-edge-type-btn py-1.5 rounded-lg font-medium transition-colors">부드러운 곡선</button>
+                            <button data-edge-type="straight" class="global-edge-type-btn py-1.5 rounded-lg font-medium transition-colors">직선 연결</button>
+                        </div>
+                    </div>
+
+                    <!-- 기본 선 색상 -->
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1.5">기본 가지 색상</label>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <button data-global-edge-color="auto" class="global-edge-color-btn px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-medium bg-white hover:bg-slate-50" title="각 노드의 테마 색상을 따라감">노드색 연동</button>
+                            <button data-global-edge-color="#6366f1" class="global-edge-color-btn w-5 h-5 rounded-full bg-indigo-500 hover:scale-110 transition-transform"></button>
+                            <button data-global-edge-color="#0ea5e9" class="global-edge-color-btn w-5 h-5 rounded-full bg-sky-500 hover:scale-110 transition-transform"></button>
+                            <button data-global-edge-color="#10b981" class="global-edge-color-btn w-5 h-5 rounded-full bg-emerald-500 hover:scale-110 transition-transform"></button>
+                            <button data-global-edge-color="#f59e0b" class="global-edge-color-btn w-5 h-5 rounded-full bg-amber-500 hover:scale-110 transition-transform"></button>
+                            <button data-global-edge-color="#f43f5e" class="global-edge-color-btn w-5 h-5 rounded-full bg-rose-500 hover:scale-110 transition-transform"></button>
+                            <button data-global-edge-color="#64748b" class="global-edge-color-btn w-5 h-5 rounded-full bg-slate-500 hover:scale-110 transition-transform"></button>
+                            <input type="color" id="global-edge-custom-color" value="#6366f1" class="w-5 h-5 rounded cursor-pointer border-0 p-0 bg-transparent" title="사용자 지정 색상" />
+                        </div>
+                    </div>
+
+                    <!-- 기본 선 굵기 -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="text-[11px] font-semibold text-slate-500">기본 가지 굵기</label>
+                            <span id="global-edge-width-label" class="text-[11px] font-bold text-indigo-600">2.5px</span>
+                        </div>
+                        <input type="range" id="global-edge-width-slider" min="1" max="8" step="0.5" value="2.5"
+                            class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- 템플릿 선택 드롭다운 -->
+            <div class="relative">
+                <button id="btn-templates" class="px-3 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="추천 마인드맵 템플릿 불러오기">
+                    <i data-lucide="layout-template" class="w-4 h-4 text-emerald-600"></i>
+                    <span class="hidden sm:inline">템플릿</span>
+                </button>
+                <div id="templates-menu" class="hidden absolute right-0 mt-2 w-56 glass-panel rounded-2xl p-1.5 shadow-xl z-50 border border-slate-200">
+                    <button data-template="blank" class="template-item w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
+                        <i data-lucide="file-plus" class="w-4 h-4 text-slate-400"></i> 빈 마인드맵 시작
+                    </button>
+                    <button data-template="project" class="template-item w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
+                        <i data-lucide="rocket" class="w-4 h-4 text-indigo-500"></i> 신규 서비스 런칭 기획
+                    </button>
+                    <button data-template="brainstorm" class="template-item w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
+                        <i data-lucide="lightbulb" class="w-4 h-4 text-amber-500"></i> 아이디어 브레인스토밍
+                    </button>
+                    <button data-template="book" class="template-item w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
+                        <i data-lucide="book-open" class="w-4 h-4 text-emerald-500"></i> 독서 노트 정리
+                    </button>
+                </div>
+            </div>
+
+            <div class="relative">
+                <button id="btn-file-menu" class="px-3 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="내보내기 및 불러오기">
+                    <i data-lucide="folder-down" class="w-4 h-4 text-blue-600"></i>
+                    <span class="hidden md:inline">파일</span>
+                </button>
+                <div id="file-dropdown" class="hidden absolute right-0 mt-2 w-48 glass-panel rounded-2xl p-1.5 shadow-xl z-50">
+                    <button id="btn-export-png" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
+                        <i data-lucide="image" class="w-4 h-4 text-indigo-500"></i> PNG 이미지 저장
+                    </button>
+                    <button id="btn-export-json" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
+                        <i data-lucide="download" class="w-4 h-4 text-slate-500"></i> JSON 내보내기
+                    </button>
+                    <label class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700 cursor-pointer">
+                        <i data-lucide="upload" class="w-4 h-4 text-slate-500"></i> JSON 불러오기
+                        <input id="input-import-json" type="file" accept=".json" class="hidden" />
+                    </label>
+                </div>
+            </div>
+
+            <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
+
+            <button id="btn-shortcuts" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors" title="단축키 안내">
+                <i data-lucide="keyboard" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- 선택된 노드 전용 플로팅 스타일/편집 툴바 (노드 선택 시 표시) -->
+    <div id="node-toolbar" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2 transition-all max-w-[95vw]">
+        <!-- 다중 선택 배지 (2개 이상 선택 시 표시) -->
+        <div id="multi-select-badge" class="hidden px-2.5 py-1 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center gap-1">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+            <span id="multi-select-count">2개 선택됨</span>
+        </div>
+
+        <!-- 하위/형제 노드 추가 & 삭제 -->
+        <div class="flex items-center gap-1" id="single-node-actions">
+            <button id="tb-add-child" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center gap-1 transition-colors" title="하위 노드 추가 (Tab)">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> 하위 추가
+            </button>
+            <button id="tb-add-sibling" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 text-xs font-medium flex items-center gap-1 transition-colors" title="형제 노드 추가 (Enter)">
+                <i data-lucide="git-commit-vertical" class="w-3.5 h-3.5"></i> 형제 추가
+            </button>
+            <button id="tb-edit-text" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors" title="텍스트 편집 (더블클릭)">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+        </div>
+
+        <div class="w-px h-5 bg-slate-200" id="single-actions-divider"></div>
+
+        <!-- 색상 팔레트 -->
+        <div class="flex items-center gap-1">
+            <button data-color="indigo" class="color-swatch w-5 h-5 rounded-full bg-indigo-600 ring-offset-1 hover:scale-110 transition-transform" title="인디고"></button>
+            <button data-color="blue" class="color-swatch w-5 h-5 rounded-full bg-sky-500 ring-offset-1 hover:scale-110 transition-transform" title="스카이 블루"></button>
+            <button data-color="emerald" class="color-swatch w-5 h-5 rounded-full bg-emerald-500 ring-offset-1 hover:scale-110 transition-transform" title="에메랄드"></button>
+            <button data-color="amber" class="color-swatch w-5 h-5 rounded-full bg-amber-500 ring-offset-1 hover:scale-110 transition-transform" title="앰버"></button>
+            <button data-color="rose" class="color-swatch w-5 h-5 rounded-full bg-rose-500 ring-offset-1 hover:scale-110 transition-transform" title="로즈"></button>
+            <button data-color="purple" class="color-swatch w-5 h-5 rounded-full bg-purple-600 ring-offset-1 hover:scale-110 transition-transform" title="퍼플"></button>
+            <button data-color="slate" class="color-swatch w-5 h-5 rounded-full bg-slate-700 ring-offset-1 hover:scale-110 transition-transform" title="슬레이트"></button>
+        </div>
+
+        <div class="w-px h-5 bg-slate-200"></div>
+
+        <!-- 연결선(가지) 스타일 Popover 버튼 (루트 노드가 아닐 때 활성화) -->
+        <div class="relative" id="node-edge-control-wrapper">
+            <button id="tb-edge-style" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors border border-slate-200/80" title="선택한 노드로 이어지는 가지(연결선) 색상 및 굵기 설정">
+                <span id="tb-edge-color-dot" class="w-3 h-3 rounded-full bg-indigo-400 border border-white shadow-xs"></span>
+                <span>가지 선</span>
+                <span id="tb-edge-width-badge" class="text-[10px] text-slate-400 font-semibold">2.5px</span>
+            </button>
+
+            <!-- 개별 가지 스타일 팝오버 -->
+            <div id="node-edge-popover" class="hidden absolute left-1/2 -translate-x-1/2 mt-2 w-72 glass-panel rounded-2xl p-4 shadow-2xl z-50 border border-slate-200 space-y-3.5 text-left">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <i data-lucide="spline" class="w-3.5 h-3.5 text-indigo-600"></i> 연결 가지 스타일
+                    </span>
+                    <button id="btn-node-edge-auto" class="text-[11px] text-slate-500 hover:text-indigo-600 font-medium">기본값 복원</button>
+                </div>
+
+                <!-- 가지 색상 선택 -->
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1.5">가지 색상</label>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button data-node-edge-color="auto" class="node-edge-color-btn px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-medium bg-white hover:bg-slate-50" title="노드 테마색 또는 전체 기본색 따름">자동</button>
+                        <button data-node-edge-color="#6366f1" class="node-edge-color-btn w-5 h-5 rounded-full bg-indigo-500 hover:scale-110 transition-transform" title="인디고"></button>
+                        <button data-node-edge-color="#0ea5e9" class="node-edge-color-btn w-5 h-5 rounded-full bg-sky-500 hover:scale-110 transition-transform" title="스카이 블루"></button>
+                        <button data-node-edge-color="#10b981" class="node-edge-color-btn w-5 h-5 rounded-full bg-emerald-500 hover:scale-110 transition-transform" title="에메랄드"></button>
+                        <button data-node-edge-color="#f59e0b" class="node-edge-color-btn w-5 h-5 rounded-full bg-amber-500 hover:scale-110 transition-transform" title="앰버"></button>
+                        <button data-node-edge-color="#f43f5e" class="node-edge-color-btn w-5 h-5 rounded-full bg-rose-500 hover:scale-110 transition-transform" title="로즈"></button>
+                        <button data-node-edge-color="#9333ea" class="node-edge-color-btn w-5 h-5 rounded-full bg-purple-600 hover:scale-110 transition-transform" title="퍼플"></button>
+                        <button data-node-edge-color="#475569" class="node-edge-color-btn w-5 h-5 rounded-full bg-slate-600 hover:scale-110 transition-transform" title="슬레이트"></button>
+                        <label class="w-5 h-5 rounded-full border border-slate-300 flex items-center justify-center cursor-pointer overflow-hidden bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-400 hover:scale-110 transition-transform" title="직접 색상 선택">
+                            <input type="color" id="node-edge-custom-color" value="#6366f1" class="opacity-0 w-8 h-8 cursor-pointer" />
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 가지 굵기 선택 (프리셋 + 슬라이더) -->
+                <div>
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label class="text-[11px] font-semibold text-slate-500">가지 굵기</label>
+                        <span id="node-edge-width-val" class="text-[11px] font-bold text-indigo-600">2.5px</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1 mb-2">
+                        <button data-edge-width="1.5" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 text-[11px] hover:bg-slate-50 font-medium">얇게</button>
+                        <button data-edge-width="2.5" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 text-[11px] hover:bg-slate-50 font-medium">보통</button>
+                        <button data-edge-width="4.5" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 text-[11px] hover:bg-slate-50 font-medium">굵게</button>
+                        <button data-edge-width="7" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 text-[11px] hover:bg-slate-50 font-medium">강조</button>
+                    </div>
+                    <input type="range" id="node-edge-width-slider" min="1" max="10" step="0.5" value="2.5"
+                        class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+                </div>
+
+                <!-- 하위 가지 일괄 적용 버튼 -->
+                <div class="pt-1 border-t border-slate-100">
+                    <button id="btn-apply-edge-descendants" class="w-full py-1.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                        <i data-lucide="network" class="w-3.5 h-3.5"></i>
+                        <span>이 노드 아래 모든 가지에 일괄 적용</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-px h-5 bg-slate-200"></div>
+
+        <!-- 글자 크기 조절 -->
+        <div class="flex items-center bg-slate-100 rounded-xl p-0.5 text-xs">
+            <button data-size="sm" class="size-btn px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-colors">작게</button>
+            <button data-size="md" class="size-btn px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-colors">보통</button>
+            <button data-size="lg" class="size-btn px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-colors">크게</button>
+        </div>
+
+        <div class="w-px h-5 bg-slate-200"></div>
+
+        <!-- 도형 모양 선택 (기본 사각형 / 동그라미) -->
+        <div class="flex items-center bg-slate-100 rounded-xl p-0.5 text-xs" title="노드 도형 모양 변경">
+            <button data-shape="box" class="shape-btn px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1" title="기본 상자 도형">
+                <i data-lucide="square" class="w-3.5 h-3.5"></i>
+                <span>기본</span>
+            </button>
+            <button data-shape="circle" class="shape-btn px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1" title="동그라미(원) 도형">
+                <i data-lucide="circle" class="w-3.5 h-3.5"></i>
+                <span>원형</span>
+            </button>
+        </div>
+
+        <div class="w-px h-5 bg-slate-200"></div>
+
+        <!-- 가로 너비 모드 선택 ([자동] / [원하는 대로 변경]) -->
+        <div class="flex items-center gap-1.5" title="노드 가로 길이 조절">
+            <div class="flex items-center bg-slate-100 rounded-xl p-0.5 text-xs">
+                <button data-width-mode="auto" class="width-mode-btn px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-colors" title="글자 길이에 맞춰 자동 조절">자동</button>
+                <button data-width-mode="custom" class="width-mode-btn px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition-colors" title="원하는 가로 너비로 직접 조절">원하는 대로 변경</button>
+            </div>
+            <div id="custom-width-controls" class="hidden flex items-center gap-1.5 bg-slate-100/80 px-2 py-1 rounded-xl border border-slate-200/80">
+                <input type="range" id="node-width-slider" min="100" max="600" step="10" value="220"
+                    class="w-20 h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" title="가로 너비 조절 (100px ~ 600px)" />
+                <span id="node-width-val" class="text-[11px] font-bold text-indigo-600 w-10 text-right">220px</span>
+            </div>
+        </div>
+
+        <div class="w-px h-5 bg-slate-200"></div>
+
+        <!-- 메모 토글 및 삭제 -->
+        <button id="tb-memo" class="px-2.5 py-1.5 rounded-xl hover:bg-amber-50 text-slate-700 hover:text-amber-700 text-xs font-medium flex items-center gap-1 transition-colors" title="노드 상세 메모 작성">
+            <i data-lucide="sticky-note" class="w-3.5 h-3.5 text-amber-500"></i>
+            <span>메모</span>
+        </button>
+
+        <button id="tb-delete" class="p-1.5 rounded-xl hover:bg-rose-50 text-rose-500 transition-colors" title="노드 삭제 (Delete)">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+    </div>
+
+    <!-- 우측 하단 줌 & 뷰 컨트롤 플로팅 바 -->
+    <div class="fixed bottom-5 right-5 z-30 glass-panel rounded-2xl p-1.5 flex items-center gap-1">
+        <button id="btn-zoom-out" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors" title="축소 (-)">
+            <i data-lucide="minus" class="w-4 h-4"></i>
+        </button>
+        <span id="zoom-level-text" class="text-xs font-semibold text-slate-600 w-12 text-center select-none">100%</span>
+        <button id="btn-zoom-in" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors" title="확대 (+)">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+        </button>
+        <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
+        <button id="btn-fit-view" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors" title="화면 중앙에 맞추기">
+            <i data-lucide="maximize-2" class="w-4 h-4"></i>
+        </button>
+    </div>
+
+    <!-- 좌측 하단 미니 힌트 배지 -->
+    <div class="fixed bottom-5 left-5 z-20 hidden sm:flex items-center gap-2 text-xs text-slate-500 bg-white/80 backdrop-blur px-3.5 py-2 rounded-xl border border-slate-200/80 shadow-sm pointer-events-none">
+        <span><kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[10px] font-semibold">Tab</kbd> 하위 노드</span>
+        <span>•</span>
+        <span><kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[10px] font-semibold">Shift+클릭 / 드래그</kbd> 다중 선택</span>
+        <span>•</span>
+        <span><kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[10px] font-semibold">Ctrl+A</kbd> 전체 선택</span>
+    </div>
+
+    <!-- 우측 노드 메모 드로어 -->
+    <aside id="memo-drawer" class="hidden fixed top-24 right-5 w-72 sm:w-80 glass-panel rounded-2xl p-4 z-40 shadow-2xl flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <div class="flex items-center gap-2 font-semibold text-sm text-slate-800">
+                <i data-lucide="sticky-note" class="w-4 h-4 text-amber-500"></i>
+                <span id="memo-node-title" class="truncate max-w-[180px]">노드 메모</span>
+            </div>
+            <button id="btn-close-memo" class="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+        <textarea id="memo-textarea" rows="6" placeholder="이 노드에 대한 세부 설명, 링크, 아이디어를 자유롭게 적어보세요..."
+            class="w-full text-sm bg-slate-50/80 border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none text-slate-700 leading-relaxed"></textarea>
+        <div class="text-[11px] text-slate-400 text-right">입력 시 자동으로 저장됩니다</div>
+    </aside>
+
+    <!-- 메인 무한 캔버스 -->
+    <main id="canvas-container">
+        <div id="world">
+            <!-- 연결선 SVG -->
+            <svg id="edges-layer" width="1" height="1"></svg>
+            <!-- 노드 컨테이너 -->
+            <div id="nodes-layer"></div>
+        </div>
+        <!-- 다중 선택 드래그 박스 -->
+        <div id="selection-box" class="hidden"></div>
+    </main>
+
+    <!-- 단축키 안내 모달 -->
+    <div id="shortcuts-modal" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i data-lucide="keyboard" class="w-5 h-5"></i>
+                    </div>
+                    <h2 class="text-lg font-bold text-slate-800">단축키 및 조작 안내</h2>
+                </div>
+                <button id="btn-close-shortcuts" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="space-y-2.5 text-sm">
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
+                    <span class="text-slate-600">하위(자식) 노드 추가</span>
+                    <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">Tab</kbd>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
+                    <span class="text-slate-600">형제 노드 추가</span>
+                    <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">Enter</kbd>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
+                    <span class="text-slate-600">노드 텍스트 편집</span>
+                    <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">더블클릭 / F2</kbd>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
+                    <span class="text-slate-600">노드 및 하위 트리 삭제</span>
+                    <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">Delete / Backspace</kbd>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
+                    <span class="text-slate-600">실행 취소 / 다시 실행</span>
+                    <div class="flex gap-1">
+                        <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">Ctrl + Z</kbd>
+                        <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">Ctrl + Y</kbd>
+                    </div>
+                </div>
+                <div class="flex justify-between items-center py-1.5">
+                    <span class="text-slate-600">캔버스 이동 / 확대·축소</span>
+                    <span class="text-xs text-slate-500 font-medium">배경 드래그 / 마우스 휠</span>
+                </div>
+            </div>
+            <button id="btn-confirm-shortcuts" class="mt-6 w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition-colors">
+                확인했습니다
+            </button>
+        </div>
+    </div>
+
+    <!-- 커스텀 확인 모달 (alert/confirm 대체) -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/30 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
+            <h3 id="confirm-title" class="text-base font-bold text-slate-800 mb-2">확인</h3>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-6 leading-relaxed">계속 진행하시겠습니까?</p>
+            <div class="flex justify-end gap-2">
+                <button id="confirm-cancel" class="px-4 py-2 rounded-xl hover:bg-slate-100 text-slate-600 text-sm font-medium transition-colors">취소</button>
+                <button id="confirm-ok" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 pointer-events-none"></div>
+
+    <script>
+        /**
+         * 마인드맵 스튜디오 애플리케이션 핵심 로직
+         * 상태 관리, 무한 캔버스(Pan/Zoom), 트리 자동 레이아웃, Undo/Redo, 내보내기 지원
+         */
+
+        // 색상 테마 팔레트 정의
+        const COLOR_THEMES = {
+            indigo:  { bg: '#eef2ff', border: '#6366f1', text: '#1e1b4b', rootBg: '#4f46e5', rootText: '#ffffff', line: '#818cf8' },
+            blue:    { bg: '#f0f9ff', border: '#0ea5e9', text: '#0c4a6e', rootBg: '#0284c7', rootText: '#ffffff', line: '#38bdf8' },
+            emerald: { bg: '#ecfdf5', border: '#10b981', text: '#064e3b', rootBg: '#059669', rootText: '#ffffff', line: '#34d399' },
+            amber:   { bg: '#fffbeb', border: '#f59e0b', text: '#78350f', rootBg: '#d97706', rootText: '#ffffff', line: '#fbbf24' },
+            rose:    { bg: '#fff1f2', border: '#f43f5e', text: '#881337', rootBg: '#e11d48', rootText: '#ffffff', line: '#fb7185' },
+            purple:  { bg: '#faf5ff', border: '#9333ea', text: '#3b0764', rootBg: '#7e22ce', rootText: '#ffffff', line: '#c084fc' },
+            slate:   { bg: '#f8fafc', border: '#475569', text: '#0f172a', rootBg: '#334155', rootText: '#ffffff', line: '#94a3b8' }
+        };
+
+        // 기본 샘플 템플릿 데이터
+        const TEMPLATES = {
+            blank: {
+                title: '새로운 마인드맵',
+                nodes: {
+                    'root': { id: 'root', parentId: null, text: '중심 주제', x: 0, y: 0, color: 'indigo', size: 'lg', memo: '' }
+                }
+            },
+            project: {
+                title: '신규 서비스 런칭 기획',
+                nodes: {
+                    'root': { id: 'root', parentId: null, text: '신규 서비스 런칭', x: 0, y: 0, color: 'indigo', size: 'lg', memo: '2026년 상반기 핵심 목표 프로젝트' },
+                    'n1': { id: 'n1', parentId: 'root', text: '1. 시장 조사 및 타겟', x: 260, y: -150, color: 'blue', size: 'md', memo: '' },
+                    'n1_1': { id: 'n1_1', parentId: 'n1', text: '핵심 페르소나 정의', x: 510, y: -190, color: 'blue', size: 'sm', memo: '' },
+                    'n1_2': { id: 'n1_2', parentId: 'n1', text: '경쟁사 기능 벤치마킹', x: 510, y: -110, color: 'blue', size: 'sm', memo: '' },
+                    'n2': { id: 'n2', parentId: 'root', text: '2. MVP 핵심 기능', x: 260, y: 0, color: 'emerald', size: 'md', memo: '' },
+                    'n2_1': { id: 'n2_1', parentId: 'n2', text: '사용자 온보딩 플로우', x: 510, y: -40, color: 'emerald', size: 'sm', memo: '' },
+                    'n2_2': { id: 'n2_2', parentId: 'n2', text: '대시보드 및 알림 시스템', x: 510, y: 40, color: 'emerald', size: 'sm', memo: '' },
+                    'n3': { id: 'n3', parentId: 'root', text: '3. 마케팅 및 배포', x: 260, y: 150, color: 'amber', size: 'md', memo: '' },
+                    'n3_1': { id: 'n3_1', parentId: 'n3', text: '베타 테스터 모집', x: 510, y: 110, color: 'amber', size: 'sm', memo: '' },
+                    'n3_2': { id: 'n3_2', parentId: 'n3', text: '런칭 프로모션 캠페인', x: 510, y: 190, color: 'amber', size: 'sm', memo: '' }
+                }
+            },
+            brainstorm: {
+                title: '아이디어 브레인스토밍',
+                nodes: {
+                    'root': { id: 'root', parentId: null, text: '업무 생산성 향상법', x: 0, y: 0, color: 'amber', size: 'lg', memo: '' },
+                    'b1': { id: 'b1', parentId: 'root', text: '시간 관리 전략', x: 260, y: -110, color: 'indigo', size: 'md', memo: '' },
+                    'b1_1': { id: 'b1_1', parentId: 'b1', text: '뽀모도로 기법 (25분 집중)', x: 510, y: -150, color: 'indigo', size: 'sm', memo: '' },
+                    'b1_2': { id: 'b1_2', parentId: 'b1', text: '오전 골든타임 딥워크', x: 510, y: -70, color: 'indigo', size: 'sm', memo: '' },
+                    'b2': { id: 'b2', parentId: 'root', text: '도구 및 자동화', x: 260, y: 110, color: 'rose', size: 'md', memo: '' },
+                    'b2_1': { id: 'b2_1', parentId: 'b2', text: '반복 업무 템플릿화', x: 510, y: 70, color: 'rose', size: 'sm', memo: '' },
+                    'b2_2': { id: 'b2_2', parentId: 'b2', text: 'AI 어시스턴트 활용', x: 510, y: 150, color: 'rose', size: 'sm', memo: '' }
+                }
+            },
+            book: {
+                title: '독서 노트 - 생각의 정리',
+                nodes: {
+                    'root': { id: 'root', parentId: null, text: '책 제목: 아토믹 해빗', x: 0, y: 0, color: 'emerald', size: 'lg', memo: '제임스 클리어 저 - 아주 작은 습관의 힘' },
+                    'k1': { id: 'k1', parentId: 'root', text: '핵심 메시지', x: 260, y: -100, color: 'emerald', size: 'md', memo: '' },
+                    'k1_1': { id: 'k1_1', parentId: 'k1', text: '매일 1%의 성장이 만드는 복리 효과', x: 510, y: -100, color: 'emerald', size: 'sm', memo: '' },
+                    'k2': { id: 'k2', parentId: 'root', text: '습관 형성 4법칙', x: 260, y: 60, color: 'purple', size: 'md', memo: '' },
+                    'k2_1': { id: 'k2_1', parentId: 'k2', text: '분명하게 만들어라 (신호)', x: 510, y: 0, color: 'purple', size: 'sm', memo: '' },
+                    'k2_2': { id: 'k2_2', parentId: 'k2', text: '매력적으로 만들어라 (열망)', x: 510, y: 60, color: 'purple', size: 'sm', memo: '' },
+                    'k2_3': { id: 'k2_3', parentId: 'k2', text: '하기 쉽게 만들어라 (반응)', x: 510, y: 120, color: 'purple', size: 'sm', memo: '' }
+                }
+            }
+        };
+
+        // 애플리케이션 전역 상태
+        const STORAGE_KEY = 'mindmap_studio_data_v1';
+        const MAX_HISTORY = 40;
+        let historyStack = [];
+        let redoStack = [];
+
+        let state = {
+            title: '신규 서비스 런칭 기획',
+            nodes: {},
+            edgeDefaults: {
+                color: 'auto', // 'auto' 또는 hex 색상 코드
+                width: 2.5,
+                type: 'bezier' // 'bezier' 또는 'straight'
+            },
+            selectedIds: [], // 다중 선택 지원 배열
+            editingId: null,
+            pan: { x: window.innerWidth / 2 - 180, y: window.innerHeight / 2 },
+            zoom: 1
+        };
+
+        // 주요 DOM 요소 참조
+        const canvasContainer = document.getElementById('canvas-container');
+        const worldEl = document.getElementById('world');
+        const edgesLayer = document.getElementById('edges-layer');
+        const nodesLayer = document.getElementById('nodes-layer');
+        const mapTitleInput = document.getElementById('map-title-input');
+        const saveStatusEl = document.getElementById('save-status');
+        const nodeToolbar = document.getElementById('node-toolbar');
+        const zoomLevelText = document.getElementById('zoom-level-text');
+        const memoDrawer = document.getElementById('memo-drawer');
+        const memoNodeTitle = document.getElementById('memo-node-title');
+        const memoTextarea = document.getElementById('memo-textarea');
+
+        // 주 선택 노드 ID 반환 헬퍼
+        function getPrimarySelectedId() {
+            return state.selectedIds.length > 0 ? state.selectedIds[state.selectedIds.length - 1] : null;
+        }
+
+        // 로컬 스토리지에서 불러오기
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.nodes && Object.keys(parsed.nodes).length > 0) {
+                        state.title = parsed.title || '나의 마인드맵';
+                        state.nodes = parsed.nodes;
+                        if (parsed.edgeDefaults) {
+                            state.edgeDefaults = { ...state.edgeDefaults, ...parsed.edgeDefaults };
+                        }
+                        mapTitleInput.value = state.title;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('저장된 데이터를 불러오는 중 오류 발생:', e);
+            }
+            // 저장된 데이터가 없으면 기본 템플릿 로드
+            applyTemplate('project', false);
+        }
+
+        // 로컬 스토리지에 자동 저장 (구글 사이트 등 iframe 보안 차단 환경 대응)
+        function saveToStorage() {
+            try {
+                const payload = {
+                    title: state.title,
+                    nodes: state.nodes,
+                    edgeDefaults: state.edgeDefaults,
+                    updatedAt: Date.now()
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+                saveStatusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span> 자동 저장됨`;
+            } catch (e) {
+                saveStatusEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block"></span> 임베드 환경 (JSON 파일 저장 권장)`;
+            }
+        }
+
+        // 히스토리 스냅샷 저장 (Undo용)
+        function pushHistory() {
+            const snapshot = JSON.stringify({
+                title: state.title,
+                nodes: state.nodes,
+                edgeDefaults: state.edgeDefaults
+            });
+            if (historyStack.length > 0 && historyStack[historyStack.length - 1] === snapshot) return;
+            historyStack.push(snapshot);
+            if (historyStack.length > MAX_HISTORY) historyStack.shift();
+            redoStack = [];
+            updateHistoryButtons();
+        }
+
+        function undo() {
+            if (historyStack.length === 0) return;
+            const current = JSON.stringify({ title: state.title, nodes: state.nodes, edgeDefaults: state.edgeDefaults });
+            redoStack.push(current);
+            const prev = JSON.parse(historyStack.pop());
+            state.title = prev.title;
+            state.nodes = prev.nodes;
+            if (prev.edgeDefaults) state.edgeDefaults = prev.edgeDefaults;
+            mapTitleInput.value = state.title;
+            state.selectedIds = state.selectedIds.filter(id => Boolean(state.nodes[id]));
+            updateHistoryButtons();
+            saveToStorage();
+            render();
+            showToast('실행 취소되었습니다');
+        }
+
+        function redo() {
+            if (redoStack.length === 0) return;
+            const current = JSON.stringify({ title: state.title, nodes: state.nodes, edgeDefaults: state.edgeDefaults });
+            historyStack.push(current);
+            const next = JSON.parse(redoStack.pop());
+            state.title = next.title;
+            state.nodes = next.nodes;
+            if (next.edgeDefaults) state.edgeDefaults = next.edgeDefaults;
+            mapTitleInput.value = state.title;
+            updateHistoryButtons();
+            saveToStorage();
+            render();
+            showToast('다시 실행되었습니다');
+        }
+
+        function updateHistoryButtons() {
+            document.getElementById('btn-undo').disabled = historyStack.length === 0;
+            document.getElementById('btn-redo').disabled = redoStack.length === 0;
+        }
+
+        // 고유 ID 생성
+        function generateId() {
+            return 'node_' + Math.random().toString(36).substring(2, 9);
+        }
+
+        // 자식 노드 목록 가져오기
+        function getChildren(parentId) {
+            return Object.values(state.nodes).filter(n => n.parentId === parentId);
+        }
+
+        // 하위 노드 추가
+        function addChildNode(parentId) {
+            const parent = state.nodes[parentId];
+            if (!parent) return;
+
+            pushHistory();
+            const children = getChildren(parentId);
+            const newId = generateId();
+
+            // 부모가 루트일 경우 브랜치마다 다채로운 색상 자동 배정
+            const paletteKeys = ['indigo', 'blue', 'emerald', 'amber', 'rose', 'purple'];
+            let nodeColor = parent.color;
+            if (parent.parentId === null) {
+                nodeColor = paletteKeys[children.length % paletteKeys.length];
+            }
+
+            // 기존 자식 노드들의 위치를 고려하여 겹치지 않게 배치
+            const offsetX = parent.parentId === null ? 260 : 230;
+            let offsetY = 0;
+            if (children.length > 0) {
+                const maxY = Math.max(...children.map(c => c.y));
+                offsetY = (maxY - parent.y) + 75;
+            }
+
+            state.nodes[newId] = {
+                id: newId,
+                parentId: parentId,
+                text: '새 아이디어',
+                x: parent.x + offsetX,
+                y: parent.y + offsetY,
+                color: nodeColor,
+                size: parent.parentId === null ? 'md' : 'sm',
+                shape: parent.shape || 'box',
+                memo: '',
+                edgeColor: parent.edgeColor || null,
+                edgeWidth: parent.edgeWidth || null
+            };
+
+            state.selectedIds = [newId];
+            saveToStorage();
+            render();
+            // 생성 직후 바로 텍스트 편집 모드로 전환
+            startEditingNode(newId);
+        }
+
+        // 노드의 실제 적용될 가지 색상 및 굵기 계산 헬퍼
+        function getResolvedEdgeStyle(node) {
+            const theme = COLOR_THEMES[node.color] || COLOR_THEMES.indigo;
+            let color = node.edgeColor;
+            if (!color || color === 'auto') {
+                if (state.edgeDefaults.color && state.edgeDefaults.color !== 'auto') {
+                    color = state.edgeDefaults.color;
+                } else {
+                    color = theme.line;
+                }
+            }
+
+            let width = (node.edgeWidth !== null && node.edgeWidth !== undefined)
+                ? Number(node.edgeWidth)
+                : Number(state.edgeDefaults.width || 2.5);
+
+            return { color, width };
+        }
+
+        // 특정 노드 및 그 하위 모든 자손 노드에 가지 스타일 일괄 적용
+        function applyEdgeStyleToDescendants(rootNodeIds, edgeColor, edgeWidth) {
+            const ids = Array.isArray(rootNodeIds) ? rootNodeIds : [rootNodeIds];
+            pushHistory();
+            function applyRecursive(id) {
+                const target = state.nodes[id];
+                if (!target) return;
+                if (target.parentId !== null) {
+                    target.edgeColor = edgeColor;
+                    target.edgeWidth = edgeWidth;
+                }
+                getChildren(id).forEach(child => applyRecursive(child.id));
+            }
+            ids.forEach(id => applyRecursive(id));
+            saveToStorage();
+            render();
+            showToast('하위 가지 전체에 스타일이 적용되었습니다');
+        }
+
+        // 형제 노드 추가
+        function addSiblingNode(nodeId) {
+            const node = state.nodes[nodeId];
+            if (!node) return;
+            if (node.parentId === null) {
+                // 루트 노드에서 Enter 누르면 하위 노드 추가
+                addChildNode(nodeId);
+                return;
+            }
+            addChildNode(node.parentId);
+        }
+
+        // 단일 또는 다중 선택된 노드 및 하위 서브트리 삭제
+        function deleteNodes(targetIds) {
+            const ids = (Array.isArray(targetIds) ? targetIds : [targetIds])
+                .filter(id => state.nodes[id] && state.nodes[id].parentId !== null);
+
+            if (ids.length === 0) {
+                showToast('중심 주제는 삭제할 수 없습니다');
+                return;
+            }
+
+            pushHistory();
+            const firstParentId = state.nodes[ids[0]]?.parentId || 'root';
+
+            // 재귀적으로 자식 삭제
+            function removeRecursive(id) {
+                if (!state.nodes[id]) return;
+                getChildren(id).forEach(child => removeRecursive(child.id));
+                delete state.nodes[id];
+            }
+            ids.forEach(id => removeRecursive(id));
+
+            state.selectedIds = state.nodes[firstParentId] ? [firstParentId] : [];
+            state.editingId = null;
+            memoDrawer.classList.add('hidden');
+            saveToStorage();
+            render();
+            showToast(ids.length > 1 ? `${ids.length}개 노드 그룹이 삭제되었습니다` : '노드가 삭제되었습니다');
+        }
+
+        // 트리 자동 정렬 알고리즘 (수평 우측 확장형 깔끔한 트리 레이아웃)
+        function autoLayout(animate = true) {
+            const root = Object.values(state.nodes).find(n => n.parentId === null);
+            if (!root) return;
+
+            pushHistory();
+
+            const LEVEL_GAP_X = 250;
+            const SIBLING_GAP_Y = 72;
+
+            // 각 서브트리의 필요 높이 계산
+            function calcSubtreeHeight(nodeId) {
+                const children = getChildren(nodeId);
+                if (children.length === 0) return SIBLING_GAP_Y;
+                let total = 0;
+                children.forEach(c => {
+                    total += calcSubtreeHeight(c.id);
+                });
+                return total;
+            }
+
+            // 좌표 재귀 배치
+            function layoutSubtree(nodeId, x, startY, height) {
+                const node = state.nodes[nodeId];
+                node.x = x;
+                node.y = startY + height / 2;
+
+                const children = getChildren(nodeId);
+                let currentY = startY;
+                children.forEach(child => {
+                    const childHeight = calcSubtreeHeight(child.id);
+                    layoutSubtree(child.id, x + LEVEL_GAP_X, currentY, childHeight);
+                    currentY += childHeight;
+                });
+            }
+
+            const totalHeight = calcSubtreeHeight(root.id);
+            layoutSubtree(root.id, 0, -totalHeight / 2, totalHeight);
+
+            saveToStorage();
+            render();
+            if (animate) {
+                fitToScreen(true);
+                showToast('깔끔하게 자동 정렬되었습니다');
+            }
+        }
+
+        // 전체 노드가 화면 중앙에 들어오도록 줌/팬 조정
+        function fitToScreen(smooth = true) {
+            const nodes = Object.values(state.nodes);
+            if (nodes.length === 0) return;
+
+            let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+            nodes.forEach(n => {
+                minX = Math.min(minX, n.x - 120);
+                maxX = Math.max(maxX, n.x + 120);
+                minY = Math.min(minY, n.y - 50);
+                maxY = Math.max(maxY, n.y + 50);
+            });
+
+            const contentW = Math.max(maxX - minX, 300);
+            const contentH = Math.max(maxY - minY, 200);
+            const padding = 140;
+
+            const scaleX = (window.innerWidth - padding * 2) / contentW;
+            const scaleY = (window.innerHeight - padding * 2) / contentH;
+            const targetZoom = Math.min(Math.max(Math.min(scaleX, scaleY), 0.35), 1.15);
+
+            const centerX = (minX + maxX) / 2;
+            const centerY = (minY + maxY) / 2;
+
+            state.zoom = targetZoom;
+            state.pan.x = window.innerWidth / 2 - centerX * targetZoom;
+            state.pan.y = window.innerHeight / 2 - centerY * targetZoom;
+
+            updateWorldTransform();
+        }
+
+        // 전체 화면 렌더링 통합 함수 (변환, 연결선, 노드, 툴바 동기화)
+        function render() {
+            updateWorldTransform();
+            renderEdges();
+            renderNodes();
+            updateNodeToolbar();
+            updateHistoryButtons();
+        }
+
+        // 월드 줌/팬 CSS 적용
+        function updateWorldTransform() {
+            worldEl.style.transform = `translate(${state.pan.x}px, ${state.pan.y}px) scale(${state.zoom})`;
+            canvasContainer.style.backgroundPosition = `${state.pan.x}px ${state.pan.y}px`;
+            canvasContainer.style.backgroundSize = `${24 * state.zoom}px ${24 * state.zoom}px`;
+            zoomLevelText.textContent = `${Math.round(state.zoom * 100)}%`;
+        }
+
+        // 연결선(SVG Cubic Bezier 또는 직선) 렌더링
+        function renderEdges() {
+            let pathsHtml = '';
+            const edgeType = state.edgeDefaults.type || 'bezier';
+
+            Object.values(state.nodes).forEach(node => {
+                if (!node.parentId || !state.nodes[node.parentId]) return;
+                const parent = state.nodes[node.parentId];
+                const { color, width } = getResolvedEdgeStyle(node);
+
+                const x1 = parent.x;
+                const y1 = parent.y;
+                const x2 = node.x;
+                const y2 = node.y;
+
+                let pathD = '';
+                if (edgeType === 'straight') {
+                    pathD = `M ${x1} ${y1} L ${x2} ${y2}`;
+                } else {
+                    // 부드러운 수평 S자 베지어 곡선 제어점
+                    const dx = Math.abs(x2 - x1) * 0.5;
+                    const cp1x = x1 + (x2 >= x1 ? dx : -dx);
+                    const cp1y = y1;
+                    const cp2x = x2 - (x2 >= x1 ? dx : -dx);
+                    const cp2y = y2;
+                    pathD = `M ${x1} ${y1} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${x2} ${y2}`;
+                }
+
+                const isSelectedBranch = (state.selectedIds.includes(node.id) || state.selectedIds.includes(parent.id));
+                const finalWidth = isSelectedBranch ? width + 0.8 : width;
+
+                pathsHtml += `
+                    <path d="${pathD}"
+                          fill="none"
+                          stroke="${color}"
+                          stroke-width="${finalWidth}"
+                          stroke-linecap="round"
+                          opacity="${isSelectedBranch ? '1' : '0.82'}" />
+                `;
+            });
+            edgesLayer.innerHTML = pathsHtml;
+        }
+
+        // 노드 DOM 렌더링
+        function renderNodes() {
+            nodesLayer.innerHTML = '';
+
+            Object.values(state.nodes).forEach(node => {
+                const isRoot = node.parentId === null;
+                const isSelected = state.selectedIds.includes(node.id);
+                const isEditing = state.editingId === node.id;
+                const theme = COLOR_THEMES[node.color] || COLOR_THEMES.indigo;
+
+                const el = document.createElement('div');
+                el.dataset.id = node.id;
+                el.className = `mindmap-node group rounded-2xl shadow-sm flex items-center justify-center text-center select-none ${isSelected ? 'selected' : ''}`;
+                el.style.left = `${node.x}px`;
+                el.style.top = `${node.y}px`;
+
+                // 크기별 패딩 및 폰트 설정
+                let sizeClasses = 'px-4 py-2.5 text-sm font-medium';
+                if (isRoot || node.size === 'lg') {
+                    sizeClasses = 'px-6 py-3.5 text-base sm:text-lg font-bold rounded-3xl shadow-md';
+                } else if (node.size === 'md') {
+                    sizeClasses = 'px-4 py-2.5 text-sm sm:text-base font-semibold';
+                } else {
+                    sizeClasses = 'px-3.5 py-2 text-xs sm:text-sm font-medium';
+                }
+                el.className += ` ${sizeClasses}`;
+
+                // 도형 모양 적용 ('circle'일 경우 원형 클래스 부여)
+                if (node.shape === 'circle') {
+                    el.classList.add('node-shape-circle');
+                }
+
+                // 가로 너비 모드 적용 ('custom'일 경우 지정된 너비 부여)
+                if (node.widthMode === 'custom' && node.customWidth) {
+                    el.classList.add('node-custom-width');
+                    el.style.width = `${node.customWidth}px`;
+                }
+
+                // 색상 스타일 적용
+                if (isRoot) {
+                    el.style.backgroundColor = theme.rootBg;
+                    el.style.color = theme.rootText;
+                    el.style.border = `2px solid ${theme.rootBg}`;
+                } else {
+                    el.style.backgroundColor = '#ffffff';
+                    el.style.color = theme.text;
+                    el.style.border = `2px solid ${theme.border}`;
+                }
+
+                // 메모 배지 표시 (메모가 있을 경우)
+                const memoBadge = node.memo && node.memo.trim().length > 0
+                    ? `<span class="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-100 text-amber-600 text-[10px]" title="메모 있음">📝</span>`
+                    : '';
+
+                if (isEditing) {
+                    const input = document.createElement('textarea');
+                    input.className = 'node-editor';
+                    input.value = node.text;
+                    input.rows = Math.max(1, node.text.split('\n').length);
+                    input.style.color = isRoot ? '#ffffff' : theme.text;
+
+                    input.addEventListener('keydown', (e) => {
+                        e.stopPropagation();
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            finishEditingNode(node.id, input.value);
+                        } else if (e.key === 'Escape') {
+                            state.editingId = null;
+                            render();
+                        } else if (e.key === 'Tab') {
+                            e.preventDefault();
+                            finishEditingNode(node.id, input.value);
+                            addChildNode(node.id);
+                        }
+                    });
+
+                    input.addEventListener('blur', () => {
+                        finishEditingNode(node.id, input.value);
+                    });
+
+                    el.appendChild(input);
+                    setTimeout(() => {
+                        input.focus();
+                        input.select();
+                    }, 10);
+                } else {
+                    const label = document.createElement('span');
+                    label.className = 'whitespace-pre-wrap leading-snug';
+                    label.innerHTML = `${escapeHtml(node.text)}${memoBadge}`;
+                    el.appendChild(label);
+
+                    // 선택된 상태이고 '원하는 대로 변경' 모드일 때 좌우 드래그 리사이즈 핸들 표시
+                    if (isSelected && node.widthMode === 'custom') {
+                        ['left', 'right'].forEach(side => {
+                            const handle = document.createElement('div');
+                            handle.className = `resize-handle resize-handle-${side}`;
+                            handle.title = '드래그하여 가로 길이 조절';
+                            handle.addEventListener('mousedown', (e) => {
+                                e.stopPropagation();
+                                e.preventDefault();
+                                pushHistory();
+                                const startX = e.clientX;
+                                const startW = node.customWidth || el.offsetWidth;
+                                const dir = side === 'right' ? 1 : -1;
+
+                                const onMove = (ev) => {
+                                    const delta = ((ev.clientX - startX) / state.zoom) * dir * 2;
+                                    const nextW = Math.round(Math.min(600, Math.max(100, startW + delta)));
+                                    state.selectedIds.forEach(id => {
+                                        if (state.nodes[id]) {
+                                            state.nodes[id].widthMode = 'custom';
+                                            state.nodes[id].customWidth = nextW;
+                                            const targetEl = nodesLayer.querySelector(`[data-id="${id}"]`);
+                                            if (targetEl) targetEl.style.width = `${nextW}px`;
+                                        }
+                                    });
+                                    document.getElementById('node-width-slider').value = nextW;
+                                    document.getElementById('node-width-val').textContent = `${nextW}px`;
+                                };
+
+                                const onUp = () => {
+                                    window.removeEventListener('mousemove', onMove);
+                                    window.removeEventListener('mouseup', onUp);
+                                    saveToStorage();
+                                };
+
+                                window.addEventListener('mousemove', onMove);
+                                window.addEventListener('mouseup', onUp);
+                            });
+                            el.appendChild(handle);
+                        });
+                    }
+
+                    // 호버/선택 시 빠른 하위 노드 추가(+) 버튼
+                    const addBtn = document.createElement('button');
+                    addBtn.className = 'quick-add-btn absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-md flex items-center justify-center text-xs font-bold z-30';
+                    addBtn.title = '하위 노드 추가 (Tab)';
+                    addBtn.innerHTML = '+';
+                    addBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+                    addBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        addChildNode(node.id);
+                    });
+                    el.appendChild(addBtn);
+                }
+
+                setupNodeInteraction(el, node);
+                nodesLayer.appendChild(el);
+            });
+        }
+
+        // HTML 이스케이프 헬퍼
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // 노드 드래그 및 클릭 이벤트 설정 (Shift 다중 선택 및 선택 그룹 동시 드래그 지원)
+        function setupNodeInteraction(el, node) {
+            let isDragging = false;
+            let startMouseX = 0, startMouseY = 0;
+            let initialPositions = {};
+            let hasMoved = false;
+
+            const onPointerDown = (e) => {
+                if (state.editingId === node.id) return;
+                if (e.button !== undefined && e.button !== 0) return;
+                e.stopPropagation();
+
+                if (e.shiftKey) {
+                    // Shift + 클릭: 다중 선택 토글
+                    if (state.selectedIds.includes(node.id)) {
+                        state.selectedIds = state.selectedIds.filter(id => id !== node.id);
+                    } else {
+                        state.selectedIds = [...state.selectedIds, node.id];
+                    }
+                    render();
+                    return;
+                }
+
+                // Shift 없이 이미 다중 선택된 노드 중 하나를 클릭한 경우: 선택 유지 후 함께 드래그 준비
+                if (!state.selectedIds.includes(node.id)) {
+                    state.selectedIds = [node.id];
+                }
+
+                updateNodeToolbar();
+                renderEdges();
+
+                // 선택 테두리 즉시 반영
+                document.querySelectorAll('.mindmap-node').forEach(n => {
+                    n.classList.toggle('selected', state.selectedIds.includes(n.dataset.id));
+                });
+
+                // 메모 드로어가 열려있으면 내용 갱신
+                if (!memoDrawer.classList.contains('hidden') && state.selectedIds.length === 1) {
+                    openMemoDrawer(node.id);
+                }
+
+                isDragging = true;
+                hasMoved = false;
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                startMouseX = clientX;
+                startMouseY = clientY;
+
+                // 선택된 모든 노드의 초기 좌표 기록
+                initialPositions = {};
+                state.selectedIds.forEach(id => {
+                    if (state.nodes[id]) {
+                        initialPositions[id] = { x: state.nodes[id].x, y: state.nodes[id].y };
+                    }
+                });
+                el.classList.add('dragging');
+            };
+
+            const onPointerMove = (e) => {
+                if (!isDragging) return;
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                const dx = (clientX - startMouseX) / state.zoom;
+                const dy = (clientY - startMouseY) / state.zoom;
+
+                if (!hasMoved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+                    hasMoved = true;
+                    pushHistory();
+                }
+
+                if (hasMoved) {
+                    // 선택된 모든 노드를 동시에 이동
+                    state.selectedIds.forEach(id => {
+                        const targetNode = state.nodes[id];
+                        const initPos = initialPositions[id];
+                        if (targetNode && initPos) {
+                            targetNode.x = initPos.x + dx;
+                            targetNode.y = initPos.y + dy;
+                            const targetEl = nodesLayer.querySelector(`[data-id="${id}"]`);
+                            if (targetEl) {
+                                targetEl.style.left = `${targetNode.x}px`;
+                                targetEl.style.top = `${targetNode.y}px`;
+                            }
+                        }
+                    });
+                    renderEdges();
+                }
+            };
+
+            const onPointerUp = () => {
+                if (!isDragging) return;
+                isDragging = false;
+                el.classList.remove('dragging');
+                if (hasMoved) {
+                    saveToStorage();
+                }
+            };
+
+            el.addEventListener('mousedown', onPointerDown);
+            el.addEventListener('touchstart', onPointerDown, { passive: true });
+            window.addEventListener('mousemove', onPointerMove);
+            window.addEventListener('touchmove', onPointerMove, { passive: true });
+            window.addEventListener('mouseup', onPointerUp);
+            window.addEventListener('touchend', onPointerUp);
+
+            el.addEventListener('dblclick', (e) => {
+                e.stopPropagation();
+                startEditingNode(node.id);
+            });
+        }
+
+        // 노드 인라인 편집 시작
+        function startEditingNode(nodeId) {
+            state.selectedIds = [nodeId];
+            state.editingId = nodeId;
+            render();
+        }
+
+        // 노드 인라인 편집 완료
+        function finishEditingNode(nodeId, newText) {
+            const node = state.nodes[nodeId];
+            if (!node) {
+                state.editingId = null;
+                render();
+                return;
+            }
+            const trimmed = newText.trim();
+            if (trimmed && trimmed !== node.text) {
+                pushHistory();
+                node.text = trimmed;
+                saveToStorage();
+            }
+            state.editingId = null;
+            render();
+        }
+
+        // 선택된 노드 상단 툴바 업데이트 (단일 및 다중 선택 대응)
+        function updateNodeToolbar() {
+            const count = state.selectedIds.length;
+            const primaryId = getPrimarySelectedId();
+            const node = primaryId ? state.nodes[primaryId] : null;
+
+            if (count === 0 || !node) {
+                nodeToolbar.classList.add('hidden');
+                document.getElementById('node-edge-popover').classList.add('hidden');
+                return;
+            }
+            nodeToolbar.classList.remove('hidden');
+
+            const isMulti = count > 1;
+            const multiBadge = document.getElementById('multi-select-badge');
+            const singleActions = document.getElementById('single-node-actions');
+            const singleDivider = document.getElementById('single-actions-divider');
+
+            multiBadge.classList.toggle('hidden', !isMulti);
+            if (isMulti) {
+                document.getElementById('multi-select-count').textContent = `${count}개 선택됨`;
+            }
+            singleActions.classList.toggle('hidden', isMulti);
+            singleDivider.classList.toggle('hidden', isMulti);
+
+            // 루트 노드만 단독 선택되었는지 여부 확인
+            const hasNonRootSelected = state.selectedIds.some(id => state.nodes[id] && state.nodes[id].parentId !== null);
+            const isOnlyRoot = !hasNonRootSelected;
+
+            document.getElementById('tb-add-sibling').disabled = isOnlyRoot;
+            document.getElementById('tb-add-sibling').classList.toggle('opacity-40', isOnlyRoot);
+            document.getElementById('tb-delete').disabled = isOnlyRoot;
+            document.getElementById('tb-delete').classList.toggle('opacity-40', isOnlyRoot);
+
+            const edgeBtn = document.getElementById('tb-edge-style');
+            edgeBtn.disabled = isOnlyRoot;
+            edgeBtn.classList.toggle('opacity-40', isOnlyRoot);
+            if (isOnlyRoot) {
+                document.getElementById('node-edge-popover').classList.add('hidden');
+            }
+
+            // 대표 노드의 현재 가지 스타일 뱃지 및 팝오버 UI 동기화
+            const sampleNonRoot = state.selectedIds.map(id => state.nodes[id]).find(n => n && n.parentId !== null) || node;
+            const { color, width } = getResolvedEdgeStyle(sampleNonRoot);
+            document.getElementById('tb-edge-color-dot').style.backgroundColor = color;
+            document.getElementById('tb-edge-width-badge').textContent = `${width}px`;
+            document.getElementById('node-edge-width-val').textContent = `${width}px`;
+            document.getElementById('node-edge-width-slider').value = width;
+            if (sampleNonRoot.edgeColor && sampleNonRoot.edgeColor !== 'auto') {
+                document.getElementById('node-edge-custom-color').value = sampleNonRoot.edgeColor;
+            }
+
+            // 개별 가지 색상 버튼 활성 표시
+            const currentEdgeColorSetting = isMulti ? '' : (sampleNonRoot.edgeColor || 'auto');
+            document.querySelectorAll('.node-edge-color-btn').forEach(btn => {
+                const active = btn.dataset.nodeEdgeColor === currentEdgeColorSetting;
+                btn.classList.toggle('ring-2', active);
+                btn.classList.toggle('ring-indigo-600', active);
+            });
+
+            // 개별 가지 굵기 프리셋 활성 표시
+            document.querySelectorAll('.node-edge-width-preset').forEach(btn => {
+                const active = Number(btn.dataset.edgeWidth) === width;
+                btn.classList.toggle('bg-indigo-50', active);
+                btn.classList.toggle('border-indigo-400', active);
+                btn.classList.toggle('text-indigo-700', active);
+            });
+
+            // 현재 색상 강조 (단일 선택 시)
+            document.querySelectorAll('.color-swatch').forEach(btn => {
+                const active = !isMulti && btn.dataset.color === node.color;
+                btn.classList.toggle('ring-2', active);
+                btn.classList.toggle('ring-slate-800', active);
+            });
+
+            // 현재 글자 크기 버튼 강조 (단일 선택 시)
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                const active = !isMulti && btn.dataset.size === (node.size || 'md');
+                btn.classList.toggle('bg-white', active);
+                btn.classList.toggle('shadow-xs', active);
+                btn.classList.toggle('font-bold', active);
+                btn.classList.toggle('text-indigo-600', active);
+            });
+
+            // 현재 도형 모양 버튼 강조 (단일 선택 시)
+            document.querySelectorAll('.shape-btn').forEach(btn => {
+                const active = !isMulti && btn.dataset.shape === (node.shape || 'box');
+                btn.classList.toggle('bg-white', active);
+                btn.classList.toggle('shadow-xs', active);
+                btn.classList.toggle('font-bold', active);
+                btn.classList.toggle('text-indigo-600', active);
+            });
+
+            // 현재 가로 너비 모드 및 슬라이더 동기화
+            const currentWidthMode = node.widthMode || 'auto';
+            document.querySelectorAll('.width-mode-btn').forEach(btn => {
+                const active = !isMulti && btn.dataset.widthMode === currentWidthMode;
+                btn.classList.toggle('bg-white', active);
+                btn.classList.toggle('shadow-xs', active);
+                btn.classList.toggle('font-bold', active);
+                btn.classList.toggle('text-indigo-600', active);
+            });
+
+            const customWidthControls = document.getElementById('custom-width-controls');
+            const anyCustomSelected = state.selectedIds.some(id => state.nodes[id] && state.nodes[id].widthMode === 'custom');
+            customWidthControls.classList.toggle('hidden', !anyCustomSelected);
+
+            const sampleWidth = node.customWidth || 220;
+            document.getElementById('node-width-slider').value = sampleWidth;
+            document.getElementById('node-width-val').textContent = `${sampleWidth}px`;
+        }
+
+        // 메모 드로어 열기
+        function openMemoDrawer(nodeId) {
+            const node = state.nodes[nodeId];
+            if (!node) return;
+            memoNodeTitle.textContent = node.text;
+            memoTextarea.value = node.memo || '';
+            memoDrawer.classList.remove('hidden');
+        }
+
+        // 템플릿 적용
+        function applyTemplate(templateKey, shouldSave = true) {
+            const tpl = TEMPLATES[templateKey];
+            if (!tpl) return;
+            if (shouldSave) pushHistory();
+
+            state.title = tpl.title;
+            state.nodes = JSON.parse(JSON.stringify(tpl.nodes));
+            state.selectedIds = ['root'];
+            state.editingId = null;
+            mapTitleInput.value = state.title;
+            memoDrawer.classList.add('hidden');
+
+            if (shouldSave) saveToStorage();
+            render();
+            fitToScreen(true);
+        }
+
+        // 이벤트 바인딩
+        function bindEvents() {
+            // 캔버스 배경 패닝 및 바깥 영역 드래그 다중 선택 박스(Marquee)
+            let isPanning = false;
+            let panStartX = 0, panStartY = 0;
+
+            let isMarqueeSelecting = false;
+            let marqueeStartX = 0, marqueeStartY = 0;
+            let marqueeBaseSelected = [];
+            const selectionBoxEl = document.getElementById('selection-box');
+
+            canvasContainer.addEventListener('mousedown', (e) => {
+                if (e.target !== canvasContainer && e.target !== worldEl && e.target !== edgesLayer) return;
+                if (state.editingId) {
+                    const editor = document.querySelector('.node-editor');
+                    if (editor) finishEditingNode(state.editingId, editor.value);
+                }
+
+                // Shift를 누르거나 우클릭/가운데 버튼이 아닌 빈 공간 좌클릭 드래그 시 선택 박스 모드,
+                // 단, 그냥 빈 공간을 드래그할 때 다중 선택 박스를 띄우고 Space+드래그 또는 우클릭 드래그로 패닝하거나,
+                // 사용자의 직관적인 요청("밖에서 드래그를 하면 노드를 한번에 여러개 선택")에 맞춰 좌클릭 배경 드래그는 선택 박스로 동작!
+                // (휠 클릭/드래그 또는 Space+드래그 또는 Shift 없이 짧게 클릭 시 선택 해제, 터치는 패닝 유지)
+                if (e.button === 1 || e.altKey) {
+                    isPanning = true;
+                    panStartX = e.clientX - state.pan.x;
+                    panStartY = e.clientY - state.pan.y;
+                    return;
+                }
+
+                if (e.button === 0) {
+                    isMarqueeSelecting = true;
+                    marqueeStartX = e.clientX;
+                    marqueeStartY = e.clientY;
+                    marqueeBaseSelected = e.shiftKey ? [...state.selectedIds] : [];
+
+                    if (!e.shiftKey) {
+                        state.selectedIds = [];
+                        updateNodeToolbar();
+                        render();
+                    }
+
+                    selectionBoxEl.style.left = `${marqueeStartX}px`;
+                    selectionBoxEl.style.top = `${marqueeStartY}px`;
+                    selectionBoxEl.style.width = '0px';
+                    selectionBoxEl.style.height = '0px';
+                    selectionBoxEl.classList.remove('hidden');
+                }
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (isPanning) {
+                    state.pan.x = e.clientX - panStartX;
+                    state.pan.y = e.clientY - panStartY;
+                    updateWorldTransform();
+                    return;
+                }
+
+                if (isMarqueeSelecting) {
+                    const left = Math.min(marqueeStartX, e.clientX);
+                    const top = Math.min(marqueeStartY, e.clientY);
+                    const width = Math.abs(e.clientX - marqueeStartX);
+                    const height = Math.abs(e.clientY - marqueeStartY);
+
+                    selectionBoxEl.style.left = `${left}px`;
+                    selectionBoxEl.style.top = `${top}px`;
+                    selectionBoxEl.style.width = `${width}px`;
+                    selectionBoxEl.style.height = `${height}px`;
+
+                    if (width > 4 || height > 4) {
+                        const boxRect = { left, top, right: left + width, bottom: top + height };
+                        const newlySelected = new Set(marqueeBaseSelected);
+
+                        document.querySelectorAll('.mindmap-node').forEach(nodeEl => {
+                            const r = nodeEl.getBoundingClientRect();
+                            const intersects = !(
+                                r.right < boxRect.left ||
+                                r.left > boxRect.right ||
+                                r.bottom < boxRect.top ||
+                                r.top > boxRect.bottom
+                            );
+                            if (intersects) {
+                                newlySelected.add(nodeEl.dataset.id);
+                            }
+                        });
+
+                        const nextIds = Array.from(newlySelected);
+                        if (nextIds.length !== state.selectedIds.length || nextIds.some((id, idx) => id !== state.selectedIds[idx])) {
+                            state.selectedIds = nextIds;
+                            document.querySelectorAll('.mindmap-node').forEach(n => {
+                                n.classList.toggle('selected', state.selectedIds.includes(n.dataset.id));
+                            });
+                            renderEdges();
+                            updateNodeToolbar();
+                        }
+                    }
+                }
+            });
+
+            window.addEventListener('mouseup', () => {
+                isPanning = false;
+                if (isMarqueeSelecting) {
+                    isMarqueeSelecting = false;
+                    selectionBoxEl.classList.add('hidden');
+                }
+            });
+
+            // 상단 툴바 액션
+            mapTitleInput.addEventListener('change', (e) => {
+                state.title = e.target.value.trim() || '나의 마인드맵';
+                saveToStorage();
+            });
+
+            document.getElementById('btn-undo').addEventListener('click', undo);
+            document.getElementById('btn-redo').addEventListener('click', redo);
+            document.getElementById('btn-auto-layout').addEventListener('click', () => autoLayout(true));
+
+            // 노드 전용 툴바 액션 (단일/다중 선택 지원)
+            document.getElementById('tb-add-child').addEventListener('click', () => {
+                const id = getPrimarySelectedId();
+                if (id) addChildNode(id);
+            });
+            document.getElementById('tb-add-sibling').addEventListener('click', () => {
+                const id = getPrimarySelectedId();
+                if (id) addSiblingNode(id);
+            });
+            document.getElementById('tb-edit-text').addEventListener('click', () => {
+                const id = getPrimarySelectedId();
+                if (id) startEditingNode(id);
+            });
+            document.getElementById('tb-delete').addEventListener('click', () => {
+                if (state.selectedIds.length > 0) deleteNodes(state.selectedIds);
+            });
+
+            // 색상 변경 (선택된 모든 노드에 일괄 적용)
+            document.querySelectorAll('.color-swatch').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (state.selectedIds.length === 0) return;
+                    pushHistory();
+                    const color = btn.dataset.color;
+                    state.selectedIds.forEach(id => {
+                        if (state.nodes[id]) state.nodes[id].color = color;
+                    });
+                    saveToStorage();
+                    render();
+                });
+            });
+
+            // 개별 가지(연결선) 스타일 팝오버 토글 및 제어 (선택된 모든 비루트 노드에 일괄 적용)
+            const nodeEdgePopover = document.getElementById('node-edge-popover');
+            document.getElementById('tb-edge-style').addEventListener('click', (e) => {
+                e.stopPropagation();
+                const hasNonRoot = state.selectedIds.some(id => state.nodes[id] && state.nodes[id].parentId !== null);
+                if (!hasNonRoot) return;
+                nodeEdgePopover.classList.toggle('hidden');
+                updateNodeToolbar();
+            });
+            nodeEdgePopover.addEventListener('click', (e) => e.stopPropagation());
+
+            // 개별 가지 색상 프리셋 클릭
+            document.querySelectorAll('.node-edge-color-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (state.selectedIds.length === 0) return;
+                    pushHistory();
+                    const val = btn.dataset.nodeEdgeColor;
+                    state.selectedIds.forEach(id => {
+                        if (state.nodes[id] && state.nodes[id].parentId !== null) {
+                            state.nodes[id].edgeColor = (val === 'auto') ? null : val;
+                        }
+                    });
+                    saveToStorage();
+                    render();
+                });
+            });
+
+            // 개별 가지 커스텀 색상 피커
+            document.getElementById('node-edge-custom-color').addEventListener('input', (e) => {
+                if (state.selectedIds.length === 0) return;
+                state.selectedIds.forEach(id => {
+                    if (state.nodes[id] && state.nodes[id].parentId !== null) {
+                        state.nodes[id].edgeColor = e.target.value;
+                    }
+                });
+                saveToStorage();
+                render();
+            });
+            document.getElementById('node-edge-custom-color').addEventListener('change', () => {
+                pushHistory();
+            });
+
+            // 개별 가지 굵기 프리셋 버튼
+            document.querySelectorAll('.node-edge-width-preset').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (state.selectedIds.length === 0) return;
+                    pushHistory();
+                    const w = Number(btn.dataset.edgeWidth);
+                    state.selectedIds.forEach(id => {
+                        if (state.nodes[id] && state.nodes[id].parentId !== null) {
+                            state.nodes[id].edgeWidth = w;
+                        }
+                    });
+                    saveToStorage();
+                    render();
+                });
+            });
+
+            // 개별 가지 굵기 슬라이더
+            document.getElementById('node-edge-width-slider').addEventListener('input', (e) => {
+                if (state.selectedIds.length === 0) return;
+                const w = Number(e.target.value);
+                state.selectedIds.forEach(id => {
+                    if (state.nodes[id] && state.nodes[id].parentId !== null) {
+                        state.nodes[id].edgeWidth = w;
+                    }
+                });
+                saveToStorage();
+                render();
+            });
+            document.getElementById('node-edge-width-slider').addEventListener('change', () => {
+                pushHistory();
+            });
+
+            // 개별 가지 기본값 복원
+            document.getElementById('btn-node-edge-auto').addEventListener('click', () => {
+                if (state.selectedIds.length === 0) return;
+                pushHistory();
+                state.selectedIds.forEach(id => {
+                    if (state.nodes[id] && state.nodes[id].parentId !== null) {
+                        state.nodes[id].edgeColor = null;
+                        state.nodes[id].edgeWidth = null;
+                    }
+                });
+                saveToStorage();
+                render();
+                showToast('기본 가지 스타일로 복원되었습니다');
+            });
+
+            // 하위 가지에 일괄 적용
+            document.getElementById('btn-apply-edge-descendants').addEventListener('click', () => {
+                if (state.selectedIds.length === 0) return;
+                const sample = state.selectedIds.map(id => state.nodes[id]).find(n => n && n.parentId !== null);
+                if (!sample) return;
+                applyEdgeStyleToDescendants(state.selectedIds, sample.edgeColor || null, sample.edgeWidth || null);
+            });
+
+            // 전체 기본 가지 스타일 메뉴 제어
+            const globalEdgeMenu = document.getElementById('global-edge-menu');
+            document.getElementById('btn-global-edge').addEventListener('click', (e) => {
+                e.stopPropagation();
+                globalEdgeMenu.classList.toggle('hidden');
+                templatesMenu.classList.add('hidden');
+                fileDropdown.classList.add('hidden');
+                updateGlobalEdgeUI();
+            });
+            globalEdgeMenu.addEventListener('click', (e) => e.stopPropagation());
+
+            // 전체 연결선 형태 (곡선 / 직선)
+            document.querySelectorAll('.global-edge-type-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    pushHistory();
+                    state.edgeDefaults.type = btn.dataset.edgeType;
+                    saveToStorage();
+                    updateGlobalEdgeUI();
+                    render();
+                });
+            });
+
+            // 전체 기본 가지 색상
+            document.querySelectorAll('.global-edge-color-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    pushHistory();
+                    state.edgeDefaults.color = btn.dataset.globalEdgeColor;
+                    saveToStorage();
+                    updateGlobalEdgeUI();
+                    render();
+                });
+            });
+            document.getElementById('global-edge-custom-color').addEventListener('input', (e) => {
+                state.edgeDefaults.color = e.target.value;
+                saveToStorage();
+                updateGlobalEdgeUI();
+                render();
+            });
+
+            // 전체 기본 가지 굵기
+            document.getElementById('global-edge-width-slider').addEventListener('input', (e) => {
+                state.edgeDefaults.width = Number(e.target.value);
+                saveToStorage();
+                updateGlobalEdgeUI();
+                render();
+            });
+
+            // 개별 지정된 모든 가지 스타일 초기화
+            document.getElementById('btn-reset-all-edges').addEventListener('click', () => {
+                pushHistory();
+                Object.values(state.nodes).forEach(n => {
+                    n.edgeColor = null;
+                    n.edgeWidth = null;
+                });
+                state.edgeDefaults = { color: 'auto', width: 2.5, type: 'bezier' };
+                saveToStorage();
+                updateGlobalEdgeUI();
+                render();
+                showToast('모든 가지 스타일이 기본값으로 초기화되었습니다');
+            });
+
+            // 글자 크기 변경 (선택된 모든 노드에 일괄 적용)
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (state.selectedIds.length === 0) return;
+                    pushHistory();
+                    const sz = btn.dataset.size;
+                    state.selectedIds.forEach(id => {
+                        if (state.nodes[id]) state.nodes[id].size = sz;
+                    });
+                    saveToStorage();
+                    render();
+                });
+            });
+
+            // 도형 모양 변경 (기본 상자 / 원형 동그라미 - 다중 선택 일괄 적용 지원)
+            document.querySelectorAll('.shape-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (state.selectedIds.length === 0) return;
+                    pushHistory();
+                    const shape = btn.dataset.shape;
+                    state.selectedIds.forEach(id => {
+                        if (state.nodes[id]) state.nodes[id].shape = shape;
+                    });
+                    saveToStorage();
+                    render();
+                });
+            });
+
+            // 가로 너비 모드 변경 ([자동] / [원하는 대로 변경])
+            document.querySelectorAll('.width-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (state.selectedIds.length === 0) return;
+                    pushHistory();
+                    const mode = btn.dataset.widthMode;
+                    state.selectedIds.forEach(id => {
+                        const target = state.nodes[id];
+                        if (!target) return;
+                        target.widthMode = mode;
+                        if (mode === 'custom' && !target.customWidth) {
+                            const domEl = nodesLayer.querySelector(`[data-id="${id}"]`);
+                            target.customWidth = domEl ? Math.max(120, Math.round(domEl.offsetWidth)) : 220;
+                        }
+                    });
+                    saveToStorage();
+                    render();
+                });
+            });
+
+            // 가로 너비 슬라이더 실시간 조절
+            const nodeWidthSlider = document.getElementById('node-width-slider');
+            nodeWidthSlider.addEventListener('input', (e) => {
+                if (state.selectedIds.length === 0) return;
+                const w = Number(e.target.value);
+                document.getElementById('node-width-val').textContent = `${w}px`;
+                state.selectedIds.forEach(id => {
+                    const target = state.nodes[id];
+                    if (target) {
+                        target.widthMode = 'custom';
+                        target.customWidth = w;
+                        const domEl = nodesLayer.querySelector(`[data-id="${id}"]`);
+                        if (domEl) {
+                            domEl.classList.add('node-custom-width');
+                            domEl.style.width = `${w}px`;
+                        }
+                    }
+                });
+                saveToStorage();
+            });
+            nodeWidthSlider.addEventListener('change', () => {
+                pushHistory();
+            });
+
+            // 메모 드로어
+            document.getElementById('tb-memo').addEventListener('click', () => {
+                const id = getPrimarySelectedId();
+                if (!id) return;
+                if (memoDrawer.classList.contains('hidden')) {
+                    openMemoDrawer(id);
+                } else {
+                    memoDrawer.classList.add('hidden');
+                }
+            });
+            document.getElementById('btn-close-memo').addEventListener('click', () => {
+                memoDrawer.classList.add('hidden');
+            });
+            memoTextarea.addEventListener('input', (e) => {
+                const id = getPrimarySelectedId();
+                if (!id || !state.nodes[id]) return;
+                state.nodes[id].memo = e.target.value;
+                saveToStorage();
+                renderNodes();
+            });
+
+            // 템플릿 드롭다운
+            const templatesMenu = document.getElementById('templates-menu');
+            document.getElementById('btn-templates').addEventListener('click', (e) => {
+                e.stopPropagation();
+                templatesMenu.classList.toggle('hidden');
+                fileDropdown.classList.add('hidden');
+                globalEdgeMenu.classList.add('hidden');
+            });
+
+            document.querySelectorAll('.template-item').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const key = btn.dataset.template;
+                    templatesMenu.classList.add('hidden');
+                    showConfirm(
+                        '새 마인드맵 불러오기',
+                        '현재 작업 중인 내용이 선택한 템플릿으로 교체됩니다. 계속하시겠습니까?',
+                        () => {
+                            applyTemplate(key, true);
+                            showToast('새 템플릿이 적용되었습니다');
+                        }
+                    );
+                });
+            });
+
+            // 파일 드롭다운 (JSON 내보내기/불러오기)
+            const fileDropdown = document.getElementById('file-dropdown');
+            document.getElementById('btn-file-menu').addEventListener('click', (e) => {
+                e.stopPropagation();
+                fileDropdown.classList.toggle('hidden');
+                templatesMenu.classList.add('hidden');
+                globalEdgeMenu.classList.add('hidden');
+            });
+
+            document.getElementById('btn-export-json').addEventListener('click', () => {
+                fileDropdown.classList.add('hidden');
+                const dataStr = JSON.stringify({
+                    title: state.title,
+                    nodes: state.nodes,
+                    edgeDefaults: state.edgeDefaults
+                }, null, 2);
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${state.title.replace(/\s+/g, '_')}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('JSON 파일로 저장되었습니다');
+            });
+
+            document.getElementById('input-import-json').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    try {
+                        const parsed = JSON.parse(ev.target.result);
+                        if (parsed && parsed.nodes) {
+                            pushHistory();
+                            state.title = parsed.title || '불러온 마인드맵';
+                            state.nodes = parsed.nodes;
+                            state.edgeDefaults = parsed.edgeDefaults || { color: 'auto', width: 2.5, type: 'bezier' };
+                            state.selectedIds = [];
+                            mapTitleInput.value = state.title;
+                            saveToStorage();
+                            render();
+                            fitToScreen(true);
+                            showToast('마인드맵을 성공적으로 불러왔습니다');
+                        } else {
+                            showToast('올바른 마인드맵 JSON 형식이 아닙니다');
+                        }
+                    } catch (err) {
+                        showToast('파일을 읽는 중 오류가 발생했습니다');
+                    }
+                };
+                reader.readAsText(file);
+                e.target.value = '';
+                fileDropdown.classList.add('hidden');
+            });
+
+            // PNG 이미지로 저장
+            document.getElementById('btn-export-png').addEventListener('click', async () => {
+                fileDropdown.classList.add('hidden');
+                showToast('고화질 이미지를 생성 중입니다...');
+                const prevSelected = [...state.selectedIds];
+                state.selectedIds = [];
+                render();
+
+                const nodes = Object.values(state.nodes);
+                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                nodes.forEach(n => {
+                    minX = Math.min(minX, n.x - 160);
+                    maxX = Math.max(maxX, n.x + 160);
+                    minY = Math.min(minY, n.y - 80);
+                    maxY = Math.max(maxY, n.y + 80);
+                });
+
+                const prevPan = { ...state.pan };
+                const prevZoom = state.zoom;
+
+                state.zoom = 1;
+                state.pan = { x: -minX + 60, y: -minY + 60 };
+                updateWorldTransform();
+
+                const captureW = (maxX - minX) + 120;
+                const captureH = (maxY - minY) + 120;
+
+                try {
+                    const canvas = await html2canvas(canvasContainer, {
+                        backgroundColor: '#f8fafc',
+                        width: captureW,
+                        height: captureH,
+                        scale: 2,
+                        logging: false
+                    });
+                    const link = document.createElement('a');
+                    link.download = `${state.title.replace(/\s+/g, '_')}.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    showToast('PNG 이미지가 저장되었습니다');
+                } catch (err) {
+                    showToast('이미지 생성 중 오류가 발생했습니다');
+                } finally {
+                    state.pan = prevPan;
+                    state.zoom = prevZoom;
+                    state.selectedIds = prevSelected;
+                    render();
+                }
+            });
+
+            // 줌 & 화면 맞춤 컨트롤
+            document.getElementById('btn-zoom-in').addEventListener('click', () => {
+                state.zoom = Math.min(2.5, +(state.zoom + 0.15).toFixed(2));
+                updateWorldTransform();
+            });
+            document.getElementById('btn-zoom-out').addEventListener('click', () => {
+                state.zoom = Math.max(0.25, +(state.zoom - 0.15).toFixed(2));
+                updateWorldTransform();
+            });
+            document.getElementById('btn-fit-view').addEventListener('click', () => fitToScreen(true));
+
+            // 마우스 휠 확대/축소
+            canvasContainer.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const zoomFactor = e.deltaY < 0 ? 1.08 : 0.92;
+                const nextZoom = Math.min(Math.max(state.zoom * zoomFactor, 0.25), 2.5);
+
+                const rect = canvasContainer.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+
+                state.pan.x = mouseX - (mouseX - state.pan.x) * (nextZoom / state.zoom);
+                state.pan.y = mouseY - (mouseY - state.pan.y) * (nextZoom / state.zoom);
+                state.zoom = nextZoom;
+
+                updateWorldTransform();
+            }, { passive: false });
+
+            // 바깥 영역 클릭 시 열린 드롭다운/팝오버 닫기
+            window.addEventListener('click', () => {
+                templatesMenu.classList.add('hidden');
+                fileDropdown.classList.add('hidden');
+                globalEdgeMenu.classList.add('hidden');
+                nodeEdgePopover.classList.add('hidden');
+            });
+
+            // 단축키 안내 모달
+            const shortcutsModal = document.getElementById('shortcuts-modal');
+            document.getElementById('btn-shortcuts').addEventListener('click', () => shortcutsModal.classList.remove('hidden'));
+            document.getElementById('btn-close-shortcuts').addEventListener('click', () => shortcutsModal.classList.add('hidden'));
+            document.getElementById('btn-confirm-shortcuts').addEventListener('click', () => shortcutsModal.classList.add('hidden'));
+
+            // 글로벌 키보드 단축키
+            window.addEventListener('keydown', (e) => {
+                if (state.editingId) return;
+                if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+                    e.preventDefault();
+                    state.selectedIds = Object.keys(state.nodes);
+                    render();
+                    showToast(`전체 ${state.selectedIds.length}개 노드가 선택되었습니다`);
+                    return;
+                }
+
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                    e.preventDefault();
+                    if (e.shiftKey) redo();
+                    else undo();
+                    return;
+                }
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                    e.preventDefault();
+                    redo();
+                    return;
+                }
+
+                if (state.selectedIds.length === 0) return;
+                const primaryId = getPrimarySelectedId();
+
+                if (e.key === 'Tab') {
+                    e.preventDefault();
+                    if (primaryId) addChildNode(primaryId);
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (primaryId) addSiblingNode(primaryId);
+                } else if (e.key === 'Delete' || e.key === 'Backspace') {
+                    e.preventDefault();
+                    deleteNodes(state.selectedIds);
+                } else if (e.key === 'F2') {
+                    e.preventDefault();
+                    if (primaryId) startEditingNode(primaryId);
+                } else if (e.key === 'Escape') {
+                    state.selectedIds = [];
+                    render();
+                }
+            });
+        }
+
+        // 토스트 메시지 출력
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'px-4 py-2 rounded-full bg-slate-800/90 text-white text-xs font-medium shadow-lg backdrop-blur transition-all duration-300';
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2200);
+        }
+
+        // 커스텀 확인 모달
+        function showConfirm(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            modal.classList.remove('hidden');
+
+            const okBtn = document.getElementById('confirm-ok');
+            const cancelBtn = document.getElementById('confirm-cancel');
+
+            const cleanup = () => {
+                modal.classList.add('hidden');
+                okBtn.replaceWith(okBtn.cloneNode(true));
+                cancelBtn.replaceWith(cancelBtn.cloneNode(true));
+            };
+
+            document.getElementById('confirm-ok').addEventListener('click', () => {
+                cleanup();
+                if (onConfirm) onConfirm();
+            });
+            document.getElementById('confirm-cancel').addEventListener('click', cleanup);
+        }
+
+        // 애플리케이션 초기화
+        function init() {
+            if (window.lucide) {
+                lucide.createIcons();
+            }
+            bindEvents();
+            loadFromStorage();
+            render();
+            fitToScreen(false);
+        }
+
+        // 앱 시작
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
