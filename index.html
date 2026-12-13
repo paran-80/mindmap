@@ -561,29 +561,44 @@
 
         <div class="w-px h-5 bg-slate-200"></div>
 
-        <!-- 글꼴(컴퓨터 폰트) 및 글자 크기(px) 세밀 조절 -->
+        <!-- 글꼴(컴퓨터 폰트) 및 글자 크기(px) 세밀 조절 (메모장 스타일) -->
         <div class="flex items-center gap-1.5" title="컴퓨터 폰트 및 글자 크기 조절">
-            <!-- 폰트 선택 드롭다운 + 직접 입력 -->
-            <div class="relative flex items-center bg-slate-100 rounded-xl px-2 py-1 text-xs">
-                <i data-lucide="type" class="w-3.5 h-3.5 text-slate-500 mr-1 shrink-0"></i>
-                <input id="node-font-input" type="text" list="system-fonts-list" placeholder="기본 글꼴"
-                    class="w-24 sm:w-28 bg-transparent text-slate-700 font-medium focus:outline-none text-xs"
-                    title="목록에서 고르거나 컴퓨터에 설치된 폰트 이름을 직접 입력 후 Enter" />
-                <datalist id="system-fonts-list">
-                    <option value="Pretendard">기본 (Pretendard)</option>
-                    <option value="맑은 고딕">맑은 고딕 (Malgun Gothic)</option>
-                    <option value="나눔고딕">나눔고딕 (NanumGothic)</option>
-                    <option value="나눔명조">나눔명조 (NanumMyeongjo)</option>
-                    <option value="나눔스퀘어">나눔스퀘어 (NanumSquare)</option>
-                    <option value="바탕">바탕체 (Batang)</option>
-                    <option value="돋움">돋움체 (Dotum)</option>
-                    <option value="궁서">궁서체 (Gungsuh)</option>
-                    <option value="굴림">굴림체 (Gulim)</option>
-                    <option value="Arial">Arial</option>
-                    <option value="Georgia">Georgia</option>
-                    <option value="Times New Roman">Times New Roman</option>
-                    <option value="Courier New">Courier New</option>
-                </datalist>
+            <!-- 메모장 스타일 글꼴 선택 버튼 & 모달/팝오버 -->
+            <div class="relative">
+                <button id="btn-open-font-picker" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200/80 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 font-medium transition-colors" title="내 PC 글꼴 목록 열기 (메모장 스타일)">
+                    <i data-lucide="type" class="w-3.5 h-3.5 text-indigo-600 shrink-0"></i>
+                    <span id="current-font-label" class="max-w-[96px] truncate">기본 글꼴</span>
+                    <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+                </button>
+
+                <!-- 메모장 스타일 글꼴 선택 팝오버 -->
+                <div id="font-picker-popover" class="hidden absolute left-0 mt-2 w-72 glass-panel rounded-2xl p-3.5 shadow-2xl z-50 border border-slate-200 space-y-2.5 text-left">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                        <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                            <i data-lucide="type" class="w-3.5 h-3.5 text-indigo-600"></i> 글꼴 선택 (메모장 스타일)
+                        </span>
+                        <button id="btn-load-system-fonts" class="text-[11px] bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-lg font-semibold transition-colors" title="내 컴퓨터에 설치된 전체 글꼴 불러오기">
+                            PC 글꼴 불러오기
+                        </button>
+                    </div>
+
+                    <!-- 글꼴 검색 및 직접 입력 -->
+                    <div class="flex gap-1.5">
+                        <input id="node-font-input" type="text" placeholder="글꼴 검색 또는 이름 직접 입력..."
+                            class="flex-1 text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-indigo-500 text-slate-700" />
+                        <button id="btn-apply-font-input" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">적용</button>
+                    </div>
+
+                    <!-- 실시간 글꼴 미리보기 박스 -->
+                    <div id="font-preview-box" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-center text-sm text-slate-800 truncate">
+                        가나다라마바사 ABC 123
+                    </div>
+
+                    <!-- 스크롤 가능한 글꼴 목록 (각 항목이 실제 해당 폰트로 표시됨) -->
+                    <div id="font-list-container" class="max-h-48 overflow-y-auto border border-slate-200/80 rounded-xl bg-white divide-y divide-slate-100 text-xs">
+                        <!-- JS로 동적 렌더링 -->
+                    </div>
+                </div>
             </div>
 
             <!-- 글자 크기 (px) 조절 (- / 숫자 / +) -->
@@ -1455,10 +1470,10 @@
                     sizeClasses = 'px-3.5 py-2 text-xs sm:text-sm font-medium';
                 }
                 el.className += ` ${sizeClasses}`;
-
-                // 사용자 지정 폰트(글꼴) 및 폰트 크기(px) 적용
+                // 사용자 지정 폰트(글꼴) 및 폰트 크기(px) 적용 (한글/영문 폰트명 모두 fallback 지원)
                 if (node.fontFamily) {
-                    el.style.fontFamily = `"${node.fontFamily}", 'Pretendard', sans-serif`;
+                    const fontStack = buildFontFamilyStack(node.fontFamily);
+                    el.style.fontFamily = fontStack;
                 }
                 if (node.fontSize) {
                     el.style.fontSize = `${node.fontSize}px`;
@@ -1913,8 +1928,12 @@
             });
 
             // 현재 폰트(글꼴) 및 글자 크기(px) 입력창 동기화
+            const fontLabel = document.getElementById('current-font-label');
             const fontInput = document.getElementById('node-font-input');
-            if (document.activeElement !== fontInput) {
+            if (fontLabel) {
+                fontLabel.textContent = isMulti ? '여러 글꼴' : (node.fontFamily || '기본 글꼴');
+            }
+            if (fontInput && document.activeElement !== fontInput) {
                 fontInput.value = isMulti ? '' : (node.fontFamily || '');
             }
 
@@ -1924,15 +1943,6 @@
             if (document.activeElement !== fontSizeInput) {
                 fontSizeInput.value = currentFontSize;
             }
-
-            // 현재 도형 모양 버튼 강조 (단일 선택 시)
-            document.querySelectorAll('.shape-btn').forEach(btn => {
-                const active = !isMulti && btn.dataset.shape === (node.shape || 'box');
-                btn.classList.toggle('bg-white', active);
-                btn.classList.toggle('shadow-xs', active);
-                btn.classList.toggle('font-bold', active);
-                btn.classList.toggle('text-indigo-600', active);
-            });
 
             // 현재 가로 너비 모드 및 슬라이더 동기화
             const currentWidthMode = node.widthMode || 'auto';
@@ -2388,10 +2398,60 @@
                 showToast('모든 가지 스타일이 기본값으로 초기화되었습니다');
             });
 
-            // 컴퓨터 설치 폰트(글꼴) 변경 (선택된 모든 노드에 일괄 적용)
+            // 컴퓨터 설치 폰트(글꼴) 변경 - 메모장 스타일 목록, PC 글꼴 불러오기, 한글/영문 폰트명 매핑 지원
+            const FONT_ALIAS_MAP = {
+                '맑은 고딕': ['Malgun Gothic', '맑은 고딕'],
+                '나눔고딕': ['NanumGothic', 'Nanum Gothic', '나눔고딕'],
+                '나눔명조': ['NanumMyeongjo', 'Nanum Myeongjo', '나눔명조'],
+                '나눔스퀘어': ['NanumSquare', 'Nanum Square', '나눔스퀘어'],
+                '나눔바른고딕': ['NanumBarunGothic', '나눔바른고딕'],
+                '나눔손글씨 펜': ['Nanum Pen Script', '나눔손글씨 펜'],
+                '바탕': ['Batang', '바탕'],
+                '바탕체': ['BatangChe', '바탕체'],
+                '돋움': ['Dotum', '돋움'],
+                '돋움체': ['DotumChe', '돋움체'],
+                '궁서': ['Gungsuh', '궁서'],
+                '궁서체': ['GungsuhChe', '궁서체'],
+                '굴림': ['Gulim', '굴림'],
+                '굴림체': ['GulimChe', '굴림체'],
+                '함초롬바탕': ['HCR Batang', '함초롬바탕'],
+                '함초롬돋움': ['HCR Dotum', '함초롬돋움'],
+                '휴먼명조': ['HYMyeongJo-Extra', '휴먼명조'],
+                '휴먼매직체': ['HYGothic-Extra', '휴먼매직체'],
+                '헤드라인': ['HYHeadLine-Medium', '헤드라인']
+            };
+
+            window.buildFontFamilyStack = function(fontName) {
+                if (!fontName) return "'Pretendard', sans-serif";
+                const aliases = FONT_ALIAS_MAP[fontName] || [fontName];
+                const unique = Array.from(new Set([fontName, ...aliases]));
+                return unique.map(f => `"${f.replace(/"/g, '')}"`).join(', ') + ", 'Pretendard', sans-serif";
+            };
+
+            let availableFonts = [
+                { label: '기본 (Pretendard)', value: '' },
+                { label: '맑은 고딕', value: '맑은 고딕' },
+                { label: '나눔고딕', value: '나눔고딕' },
+                { label: '나눔명조', value: '나눔명조' },
+                { label: '나눔스퀘어', value: '나눔스퀘어' },
+                { label: '나눔바른고딕', value: '나눔바른고딕' },
+                { label: '바탕', value: '바탕' },
+                { label: '돋움', value: '돋움' },
+                { label: '궁서', value: '궁서' },
+                { label: '굴림', value: '굴림' },
+                { label: '함초롬바탕', value: '함초롬바탕' },
+                { label: '함초롬돋움', value: '함초롬돋움' },
+                { label: 'Arial', value: 'Arial' },
+                { label: 'Georgia', value: 'Georgia' },
+                { label: 'Times New Roman', value: 'Times New Roman' },
+                { label: 'Courier New', value: 'Courier New' },
+                { label: 'Verdana', value: 'Verdana' },
+                { label: 'Impact', value: 'Impact' }
+            ];
+
             const applyFontFamilyToSelected = (rawFont) => {
                 if (state.selectedIds.length === 0) return;
-                const cleanFont = rawFont.trim();
+                const cleanFont = (rawFont || '').trim();
                 pushHistory();
                 state.selectedIds.forEach(id => {
                     if (state.nodes[id]) {
@@ -2400,19 +2460,115 @@
                 });
                 saveToStorage();
                 render();
+                renderFontList(document.getElementById('node-font-input').value);
             };
 
+            const updateFontPreview = (fontVal) => {
+                const previewBox = document.getElementById('font-preview-box');
+                if (!previewBox) return;
+                previewBox.style.fontFamily = window.buildFontFamilyStack(fontVal);
+            };
+
+            const renderFontList = (filterText = '') => {
+                const listContainer = document.getElementById('font-list-container');
+                if (!listContainer) return;
+                const q = (filterText || '').trim().toLowerCase();
+                const primaryNode = state.nodes[getPrimarySelectedId()];
+                const currentVal = primaryNode ? (primaryNode.fontFamily || '') : '';
+
+                const filtered = availableFonts.filter(item =>
+                    !q || item.label.toLowerCase().includes(q) || item.value.toLowerCase().includes(q)
+                );
+
+                if (filtered.length === 0) {
+                    listContainer.innerHTML = `<div class="p-3 text-center text-slate-400 text-[11px]">목록에 없는 글꼴입니다. 상단 <b>적용</b> 버튼을 누르면 입력한 글꼴명이 바로 적용됩니다.</div>`;
+                    return;
+                }
+
+                listContainer.innerHTML = '';
+                filtered.forEach(item => {
+                    const row = document.createElement('button');
+                    row.type = 'button';
+                    const isSelected = currentVal === item.value;
+                    row.className = `w-full text-left px-3 py-2 flex items-center justify-between hover:bg-indigo-50 transition-colors ${isSelected ? 'bg-indigo-50/90 text-indigo-700 font-bold' : 'text-slate-700'}`;
+                    row.style.fontFamily = window.buildFontFamilyStack(item.value);
+                    row.innerHTML = `
+                        <span class="truncate">${escapeHtml(item.label)}</span>
+                        <span class="text-[11px] text-slate-400 shrink-0 ml-2">가나다 ABC</span>
+                    `;
+                    row.addEventListener('mouseenter', () => updateFontPreview(item.value));
+                    row.addEventListener('click', () => {
+                        document.getElementById('node-font-input').value = item.value;
+                        updateFontPreview(item.value);
+                        applyFontFamilyToSelected(item.value);
+                    });
+                    listContainer.appendChild(row);
+                });
+            };
+
+            const fontPickerPopover = document.getElementById('font-picker-popover');
+            document.getElementById('btn-open-font-picker').addEventListener('click', (e) => {
+                e.stopPropagation();
+                nodeEdgePopover.classList.add('hidden');
+                nodeImagePopover.classList.add('hidden');
+                fontPickerPopover.classList.toggle('hidden');
+                if (!fontPickerPopover.classList.contains('hidden')) {
+                    const primaryNode = state.nodes[getPrimarySelectedId()];
+                    const cur = primaryNode ? (primaryNode.fontFamily || '') : '';
+                    updateFontPreview(cur);
+                    renderFontList('');
+                }
+            });
+            fontPickerPopover.addEventListener('click', (e) => e.stopPropagation());
+
+            document.getElementById('btn-load-system-fonts').addEventListener('click', async () => {
+                if (!('queryLocalFonts' in window)) {
+                    showToast('현재 브라우저에서는 자동 목록 조회가 제한되어 있습니다. 글꼴 이름을 직접 입력 후 적용을 눌러주세요!');
+                    return;
+                }
+                try {
+                    const localFonts = await window.queryLocalFonts();
+                    const seenFamilies = new Set();
+                    const loadedList = [{ label: '기본 (Pretendard)', value: '' }];
+
+                    localFonts.forEach(fontData => {
+                        const fam = fontData.family;
+                        if (fam && !seenFamilies.has(fam)) {
+                            seenFamilies.add(fam);
+                            loadedList.push({ label: fam, value: fam });
+                        }
+                    });
+
+                    loadedList.sort((a, b) => {
+                        if (a.value === '') return -1;
+                        if (b.value === '') return 1;
+                        return a.label.localeCompare(b.label, 'ko');
+                    });
+
+                    availableFonts = loadedList;
+                    renderFontList(document.getElementById('node-font-input').value);
+                    showToast(`내 PC에 설치된 ${loadedList.length - 1}개의 글꼴을 불러왔습니다!`);
+                } catch (err) {
+                    showToast('글꼴 접근 권한이 거부되었거나 불러올 수 없습니다');
+                }
+            });
+
             const nodeFontInput = document.getElementById('node-font-input');
-            nodeFontInput.addEventListener('change', (e) => {
-                applyFontFamilyToSelected(e.target.value);
+            nodeFontInput.addEventListener('input', (e) => {
+                updateFontPreview(e.target.value);
+                renderFontList(e.target.value);
             });
             nodeFontInput.addEventListener('keydown', (e) => {
                 e.stopPropagation();
                 if (e.key === 'Enter') {
                     e.preventDefault();
                     applyFontFamilyToSelected(e.target.value);
-                    nodeFontInput.blur();
+                    fontPickerPopover.classList.add('hidden');
                 }
+            });
+            document.getElementById('btn-apply-font-input').addEventListener('click', () => {
+                applyFontFamilyToSelected(nodeFontInput.value);
+                fontPickerPopover.classList.add('hidden');
             });
 
             // 글자 크기(px) 세밀 조절 (- / + / 숫자 직접 입력)
@@ -3043,6 +3199,7 @@
                 globalEdgeMenu.classList.add('hidden');
                 nodeEdgePopover.classList.add('hidden');
                 nodeImagePopover.classList.add('hidden');
+                fontPickerPopover.classList.add('hidden');
             });
 
             // 단축키 안내 모달
