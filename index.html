@@ -83,10 +83,18 @@
         .node-image-wrapper {
             position: relative;
             display: inline-block;
-            margin-bottom: 6px;
             border-radius: 10px;
             overflow: hidden;
             line-height: 0;
+            cursor: pointer;
+            transition: outline 0.15s ease;
+        }
+        .node-image-wrapper.has-caption {
+            margin-bottom: 6px;
+        }
+        .node-image-wrapper:hover {
+            outline: 2px solid rgba(14, 165, 233, 0.7);
+            outline-offset: 2px;
         }
         .node-image-wrapper img {
             display: block;
@@ -97,16 +105,16 @@
         }
         .img-resize-handle {
             position: absolute;
-            right: 4px;
-            bottom: 4px;
-            width: 16px;
-            height: 16px;
-            background: rgba(79, 70, 229, 0.92);
-            border: 2px solid #ffffff;
+            right: 5px;
+            bottom: 5px;
+            width: 18px;
+            height: 18px;
+            background: rgba(14, 165, 233, 0.95);
+            border: 2.5px solid #ffffff;
             border-radius: 50%;
             cursor: nwse-resize;
             z-index: 40;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
         }
         .img-resize-handle:hover {
             transform: scale(1.2);
@@ -123,6 +131,12 @@
             max-width: 320px;
             word-break: keep-all;
             overflow-wrap: break-word;
+        }
+
+        /* 이미지가 포함된 노드는 이미지 크기에 맞춰 노드 크기가 자유롭게 조절되도록 허용 */
+        .mindmap-node.has-image {
+            max-width: none !important;
+            min-width: auto !important;
         }
 
         /* 사용자 지정 가로 너비 모드 */
@@ -488,19 +502,18 @@
 
         <div class="w-px h-5 bg-slate-200"></div>
 
-        <!-- 연결선(가지) 스타일 Popover 버튼 (루트 노드가 아닐 때 활성화) -->
-        <div class="relative" id="node-edge-control-wrapper">
-            <button id="tb-edge-style" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 text-xs font-medium flex items-center gap-1.5 transition-colors border border-slate-200/80" title="선택한 노드로 이어지는 가지(연결선) 색상 및 굵기 설정">
+        <!-- 개별 가지(연결선) 스타일 제어 버튼 & 팝오버 -->
+        <div class="relative">
+            <button id="tb-edge-style" class="px-2.5 py-1.5 rounded-xl hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-medium flex items-center gap-1.5 transition-colors" title="선택한 노드로 이어지는 가지(연결선) 색상 및 굵기 변경">
                 <span id="tb-edge-color-dot" class="w-3 h-3 rounded-full bg-indigo-400 border border-white shadow-xs"></span>
                 <span>가지 선</span>
                 <span id="tb-edge-width-badge" class="text-[10px] text-slate-400 font-semibold">2.5px</span>
             </button>
 
-            <!-- 개별 가지 스타일 팝오버 -->
-            <div id="node-edge-popover" class="hidden absolute left-1/2 -translate-x-1/2 mt-2 w-72 glass-panel rounded-2xl p-4 shadow-2xl z-50 border border-slate-200 space-y-3.5 text-left">
+            <div id="node-edge-popover" class="hidden absolute left-1/2 -translate-x-1/2 mt-2 w-72 glass-panel rounded-2xl p-4 shadow-2xl z-50 border border-slate-200 space-y-3 text-left">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                     <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                        <i data-lucide="spline" class="w-3.5 h-3.5 text-indigo-600"></i> 연결 가지 스타일
+                        <i data-lucide="git-branch" class="w-3.5 h-3.5 text-indigo-600"></i> 선택 가지 선 스타일
                     </span>
                     <button id="btn-node-edge-auto" class="text-[11px] text-slate-500 hover:text-indigo-600 font-medium">기본값 복원</button>
                 </div>
@@ -509,43 +522,79 @@
                 <div>
                     <label class="block text-[11px] font-semibold text-slate-500 mb-1.5">가지 색상</label>
                     <div class="flex items-center gap-1.5 flex-wrap">
-                        <button data-node-edge-color="auto" class="node-edge-color-btn px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-medium bg-white hover:bg-slate-50" title="노드 테마색 또는 전체 기본색 따름">자동</button>
-                        <button data-node-edge-color="#6366f1" class="node-edge-color-btn w-5 h-5 rounded-full bg-indigo-500 hover:scale-110 transition-transform" title="인디고"></button>
-                        <button data-node-edge-color="#0ea5e9" class="node-edge-color-btn w-5 h-5 rounded-full bg-sky-500 hover:scale-110 transition-transform" title="스카이 블루"></button>
-                        <button data-node-edge-color="#10b981" class="node-edge-color-btn w-5 h-5 rounded-full bg-emerald-500 hover:scale-110 transition-transform" title="에메랄드"></button>
-                        <button data-node-edge-color="#f59e0b" class="node-edge-color-btn w-5 h-5 rounded-full bg-amber-500 hover:scale-110 transition-transform" title="앰버"></button>
-                        <button data-node-edge-color="#f43f5e" class="node-edge-color-btn w-5 h-5 rounded-full bg-rose-500 hover:scale-110 transition-transform" title="로즈"></button>
-                        <button data-node-edge-color="#9333ea" class="node-edge-color-btn w-5 h-5 rounded-full bg-purple-600 hover:scale-110 transition-transform" title="퍼플"></button>
-                        <button data-node-edge-color="#475569" class="node-edge-color-btn w-5 h-5 rounded-full bg-slate-600 hover:scale-110 transition-transform" title="슬레이트"></button>
-                        <label class="w-5 h-5 rounded-full border border-slate-300 flex items-center justify-center cursor-pointer overflow-hidden bg-gradient-to-tr from-pink-500 via-amber-400 to-cyan-400 hover:scale-110 transition-transform" title="직접 색상 선택">
-                            <input type="color" id="node-edge-custom-color" value="#6366f1" class="opacity-0 w-8 h-8 cursor-pointer" />
-                        </label>
+                        <button data-node-edge-color="auto" class="node-edge-color-btn px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-medium bg-white hover:bg-slate-50">자동</button>
+                        <button data-node-edge-color="#6366f1" class="node-edge-color-btn w-5 h-5 rounded-full bg-indigo-500 hover:scale-110 transition-transform"></button>
+                        <button data-node-edge-color="#0ea5e9" class="node-edge-color-btn w-5 h-5 rounded-full bg-sky-500 hover:scale-110 transition-transform"></button>
+                        <button data-node-edge-color="#10b981" class="node-edge-color-btn w-5 h-5 rounded-full bg-emerald-500 hover:scale-110 transition-transform"></button>
+                        <button data-node-edge-color="#f59e0b" class="node-edge-color-btn w-5 h-5 rounded-full bg-amber-500 hover:scale-110 transition-transform"></button>
+                        <button data-node-edge-color="#f43f5e" class="node-edge-color-btn w-5 h-5 rounded-full bg-rose-500 hover:scale-110 transition-transform"></button>
+                        <button data-node-edge-color="#9333ea" class="node-edge-color-btn w-5 h-5 rounded-full bg-purple-600 hover:scale-110 transition-transform"></button>
+                        <button data-node-edge-color="#334155" class="node-edge-color-btn w-5 h-5 rounded-full bg-slate-700 hover:scale-110 transition-transform"></button>
+                        <input type="color" id="node-edge-custom-color" value="#6366f1" class="w-5 h-5 rounded cursor-pointer border-0 p-0 bg-transparent" title="직접 색상 선택" />
                     </div>
                 </div>
 
-                <!-- 가지 굵기 선택 (프리셋 + 슬라이더) -->
+                <!-- 가지 굵기 선택 -->
                 <div>
                     <div class="flex justify-between items-center mb-1.5">
                         <label class="text-[11px] font-semibold text-slate-500">가지 굵기</label>
                         <span id="node-edge-width-val" class="text-[11px] font-bold text-indigo-600">2.5px</span>
                     </div>
-                    <div class="grid grid-cols-4 gap-1 mb-2">
-                        <button data-edge-width="1.5" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 text-[11px] hover:bg-slate-50 font-medium">얇게</button>
-                        <button data-edge-width="2.5" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 text-[11px] hover:bg-slate-50 font-medium">보통</button>
-                        <button data-edge-width="4.5" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 text-[11px] hover:bg-slate-50 font-medium">굵게</button>
-                        <button data-edge-width="7" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 text-[11px] hover:bg-slate-50 font-medium">강조</button>
+                    <div class="grid grid-cols-4 gap-1 mb-2 text-[11px]">
+                        <button data-edge-width="1.5" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 hover:bg-slate-50 font-medium">얇게</button>
+                        <button data-edge-width="2.5" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 hover:bg-slate-50 font-medium">보통</button>
+                        <button data-edge-width="4.5" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 hover:bg-slate-50 font-medium">굵게</button>
+                        <button data-edge-width="7" class="node-edge-width-preset py-1 rounded-lg border border-slate-200 hover:bg-slate-50 font-medium">강조</button>
                     </div>
                     <input type="range" id="node-edge-width-slider" min="1" max="10" step="0.5" value="2.5"
                         class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
                 </div>
 
-                <!-- 하위 가지 일괄 적용 버튼 -->
+                <!-- 하위 트리 일괄 적용 버튼 -->
                 <div class="pt-1 border-t border-slate-100">
-                    <button id="btn-apply-edge-descendants" class="w-full py-1.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
-                        <i data-lucide="network" class="w-3.5 h-3.5"></i>
-                        <span>이 노드 아래 모든 가지에 일괄 적용</span>
+                    <button id="btn-apply-edge-descendants" class="w-full py-1.5 px-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                        <i data-lucide="network" class="w-3.5 h-3.5"></i> 이 노드의 하위 가지 전체에 적용
                     </button>
                 </div>
+            </div>
+        </div>
+
+        <div class="w-px h-5 bg-slate-200"></div>
+
+        <!-- 글꼴(컴퓨터 폰트) 및 글자 크기(px) 세밀 조절 -->
+        <div class="flex items-center gap-1.5" title="컴퓨터 폰트 및 글자 크기 조절">
+            <!-- 폰트 선택 드롭다운 + 직접 입력 -->
+            <div class="relative flex items-center bg-slate-100 rounded-xl px-2 py-1 text-xs">
+                <i data-lucide="type" class="w-3.5 h-3.5 text-slate-500 mr-1 shrink-0"></i>
+                <input id="node-font-input" type="text" list="system-fonts-list" placeholder="기본 글꼴"
+                    class="w-24 sm:w-28 bg-transparent text-slate-700 font-medium focus:outline-none text-xs"
+                    title="목록에서 고르거나 컴퓨터에 설치된 폰트 이름을 직접 입력 후 Enter" />
+                <datalist id="system-fonts-list">
+                    <option value="Pretendard">기본 (Pretendard)</option>
+                    <option value="맑은 고딕">맑은 고딕 (Malgun Gothic)</option>
+                    <option value="나눔고딕">나눔고딕 (NanumGothic)</option>
+                    <option value="나눔명조">나눔명조 (NanumMyeongjo)</option>
+                    <option value="나눔스퀘어">나눔스퀘어 (NanumSquare)</option>
+                    <option value="바탕">바탕체 (Batang)</option>
+                    <option value="돋움">돋움체 (Dotum)</option>
+                    <option value="궁서">궁서체 (Gungsuh)</option>
+                    <option value="굴림">굴림체 (Gulim)</option>
+                    <option value="Arial">Arial</option>
+                    <option value="Georgia">Georgia</option>
+                    <option value="Times New Roman">Times New Roman</option>
+                    <option value="Courier New">Courier New</option>
+                </datalist>
+            </div>
+
+            <!-- 글자 크기 (px) 조절 (- / 숫자 / +) -->
+            <div class="flex items-center bg-slate-100 rounded-xl p-0.5 text-xs">
+                <button id="btn-font-size-dec" class="px-1.5 py-1 rounded-lg hover:bg-white text-slate-600 font-bold transition-colors" title="글자 작게 (-2px)">-</button>
+                <div class="flex items-center px-1">
+                    <input id="node-font-size-input" type="number" min="10" max="64" step="1" value="14"
+                        class="w-9 text-center bg-transparent font-bold text-indigo-600 focus:outline-none text-xs" title="글자 크기 직접 입력 (10~64px)" />
+                    <span class="text-[10px] text-slate-400">px</span>
+                </div>
+                <button id="btn-font-size-inc" class="px-1.5 py-1 rounded-lg hover:bg-white text-slate-600 font-bold transition-colors" title="글자 크게 (+2px)">+</button>
             </div>
         </div>
 
@@ -787,6 +836,10 @@
                 <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
                     <span class="text-slate-600">노드 및 하위 트리 삭제</span>
                     <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">Delete / Backspace</kbd>
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
+                    <span class="text-slate-600">이미지 / 텍스트 붙여넣기</span>
+                    <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">Ctrl + V</kbd>
                 </div>
                 <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
                     <span class="text-slate-600">실행 취소 / 다시 실행</span>
@@ -1403,9 +1456,22 @@
                 }
                 el.className += ` ${sizeClasses}`;
 
+                // 사용자 지정 폰트(글꼴) 및 폰트 크기(px) 적용
+                if (node.fontFamily) {
+                    el.style.fontFamily = `"${node.fontFamily}", 'Pretendard', sans-serif`;
+                }
+                if (node.fontSize) {
+                    el.style.fontSize = `${node.fontSize}px`;
+                }
+
                 // 도형 모양 적용 ('circle'일 경우 원형 클래스 부여)
                 if (node.shape === 'circle') {
                     el.classList.add('node-shape-circle');
+                }
+
+                // 이미지가 포함된 노드는 이미지 크기에 맞춰 노드 상자가 자동 확장되도록 클래스 부여
+                if (node.imageUrl) {
+                    el.classList.add('has-image');
                 }
 
                 // 가로 너비 모드 적용 ('custom'일 경우 지정된 너비 부여)
@@ -1431,11 +1497,34 @@
                     : '';
 
                 if (isEditing) {
+                    // 이미지가 있는 노드라면 편집 중에도 상단에 이미지를 먼저 렌더링하여 이미지 아래에 입력창이 실시간으로 보이도록 처리
+                    if (node.imageUrl) {
+                        const imgWrap = document.createElement('div');
+                        imgWrap.className = 'node-image-wrapper has-caption';
+                        const imgW = node.imageWidth || 180;
+                        imgWrap.style.width = `${imgW}px`;
+
+                        const imgEl = document.createElement('img');
+                        imgEl.src = node.imageUrl;
+                        imgEl.alt = node.text || '노드 이미지';
+                        imgWrap.appendChild(imgEl);
+                        el.appendChild(imgWrap);
+                    }
+
                     const input = document.createElement('textarea');
                     input.className = 'node-editor';
                     input.value = node.text;
-                    input.rows = Math.max(1, node.text.split('\n').length);
+                    input.placeholder = '텍스트 입력...';
+                    input.rows = Math.max(1, (node.text || '').split('\n').length);
                     input.style.color = isRoot ? '#ffffff' : theme.text;
+                    input.style.minHeight = '1.4em';
+                    if (node.imageUrl) {
+                        input.style.minWidth = `${Math.max(120, node.imageWidth || 180)}px`;
+                    }
+
+                    input.addEventListener('input', () => {
+                        input.rows = Math.max(1, input.value.split('\n').length);
+                    });
 
                     input.addEventListener('keydown', (e) => {
                         e.stopPropagation();
@@ -1462,12 +1551,15 @@
                         input.select();
                     }, 10);
                 } else {
-                    // 첨부된 이미지가 있는 경우 상단에 이미지 + 우측 하단 크기 조절 핸들 렌더링
+                    const hasTextOrMemo = Boolean((node.text && node.text.trim().length > 0) || (node.memo && node.memo.trim().length > 0));
+
+                    // 첨부된 이미지가 있는 경우 상단에 이미지 + 직접 클릭 크기 조절 지원
                     if (node.imageUrl) {
                         const imgWrap = document.createElement('div');
-                        imgWrap.className = 'node-image-wrapper';
-                        const imgW = node.imageWidth || 160;
+                        imgWrap.className = `node-image-wrapper ${hasTextOrMemo ? 'has-caption' : ''}`;
+                        const imgW = node.imageWidth || 180;
                         imgWrap.style.width = `${imgW}px`;
+                        imgWrap.title = '클릭하여 이미지 크기 조절';
 
                         const imgEl = document.createElement('img');
                         imgEl.src = node.imageUrl;
@@ -1477,45 +1569,65 @@
                         };
                         imgWrap.appendChild(imgEl);
 
-                        if (isSelected) {
-                            const imgHandle = document.createElement('div');
-                            imgHandle.className = 'img-resize-handle';
-                            imgHandle.title = '드래그하여 이미지 크기 조절';
-                            imgHandle.addEventListener('mousedown', (e) => {
-                                e.stopPropagation();
-                                e.preventDefault();
-                                pushHistory();
-                                const startX = e.clientX;
-                                const startImgW = node.imageWidth || 160;
+                        // 이미지를 직접 클릭하면 바로 노드 선택 + 이미지 크기 조절 패널 열기
+                        imgWrap.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            state.selectedIds = [node.id];
+                            render();
+                            const imgPopover = document.getElementById('node-image-popover');
+                            const edgePopover = document.getElementById('node-edge-popover');
+                            if (edgePopover) edgePopover.classList.add('hidden');
+                            if (imgPopover) imgPopover.classList.remove('hidden');
+                        });
 
-                                const onImgMove = (ev) => {
-                                    const delta = (ev.clientX - startX) / state.zoom;
-                                    const nextImgW = Math.round(Math.min(480, Math.max(60, startImgW + delta)));
-                                    node.imageWidth = nextImgW;
-                                    imgWrap.style.width = `${nextImgW}px`;
-                                    document.getElementById('node-image-width-slider').value = nextImgW;
-                                    document.getElementById('node-image-width-val').textContent = `${nextImgW}px`;
-                                };
+                        // 이미지 위에서 드래그 시에도 즉시 크기 조절 핸들 노출
+                        const imgHandle = document.createElement('div');
+                        imgHandle.className = 'img-resize-handle';
+                        imgHandle.title = '드래그하여 이미지 크기 조절';
+                        imgHandle.addEventListener('mousedown', (e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            state.selectedIds = [node.id];
+                            pushHistory();
+                            const startX = e.clientX;
+                            const startImgW = node.imageWidth || 180;
 
-                                const onImgUp = () => {
-                                    window.removeEventListener('mousemove', onImgMove);
-                                    window.removeEventListener('mouseup', onImgUp);
-                                    saveToStorage();
-                                };
+                            const onImgMove = (ev) => {
+                                const delta = (ev.clientX - startX) / state.zoom;
+                                const nextImgW = Math.round(Math.min(640, Math.max(60, startImgW + delta)));
+                                node.imageWidth = nextImgW;
+                                imgWrap.style.width = `${nextImgW}px`;
+                                // 사용자 지정 가로 너비 모드였다면 이미지 크기에 맞춰 함께 확장
+                                if (node.widthMode === 'custom') {
+                                    node.customWidth = nextImgW + 32;
+                                    el.style.width = `${node.customWidth}px`;
+                                }
+                                document.getElementById('node-image-width-slider').value = Math.min(480, nextImgW);
+                                document.getElementById('node-image-width-val').textContent = `${nextImgW}px`;
+                            };
 
-                                window.addEventListener('mousemove', onImgMove);
-                                window.addEventListener('mouseup', onImgUp);
-                            });
-                            imgWrap.appendChild(imgHandle);
-                        }
+                            const onImgUp = () => {
+                                window.removeEventListener('mousemove', onImgMove);
+                                window.removeEventListener('mouseup', onImgUp);
+                                saveToStorage();
+                                render();
+                            };
+
+                            window.addEventListener('mousemove', onImgMove);
+                            window.addEventListener('mouseup', onImgUp);
+                        });
+                        imgWrap.appendChild(imgHandle);
 
                         el.appendChild(imgWrap);
                     }
 
-                    const label = document.createElement('span');
-                    label.className = 'whitespace-pre-wrap leading-snug';
-                    label.innerHTML = `${escapeHtml(node.text)}${memoBadge}`;
-                    el.appendChild(label);
+                    // 텍스트나 메모가 있을 때만 텍스트 영역 렌더링 (이미지 단독 카드일 때는 깔끔하게 빈 공간 제거)
+                    if (hasTextOrMemo) {
+                        const label = document.createElement('span');
+                        label.className = 'whitespace-pre-wrap leading-snug';
+                        label.innerHTML = `${escapeHtml(node.text)}${memoBadge}`;
+                        el.appendChild(label);
+                    }
 
                     // 선택된 상태이고 '원하는 대로 변경' 모드일 때 좌우 드래그 리사이즈 핸들 표시
                     if (isSelected && node.widthMode === 'custom') {
@@ -1705,7 +1817,7 @@
             render();
         }
 
-        // 노드 인라인 편집 완료
+        // 노드 인라인 편집 완료 (이미지 첨부 노드는 빈 텍스트도 허용)
         function finishEditingNode(nodeId, newText) {
             const node = state.nodes[nodeId];
             if (!node) {
@@ -1714,10 +1826,12 @@
                 return;
             }
             const trimmed = newText.trim();
-            if (trimmed && trimmed !== node.text) {
-                pushHistory();
-                node.text = trimmed;
-                saveToStorage();
+            if (trimmed || node.imageUrl) {
+                if (trimmed !== node.text) {
+                    pushHistory();
+                    node.text = trimmed;
+                    saveToStorage();
+                }
             }
             state.editingId = null;
             render();
@@ -1798,14 +1912,18 @@
                 btn.classList.toggle('ring-slate-800', active);
             });
 
-            // 현재 글자 크기 버튼 강조 (단일 선택 시)
-            document.querySelectorAll('.size-btn').forEach(btn => {
-                const active = !isMulti && btn.dataset.size === (node.size || 'md');
-                btn.classList.toggle('bg-white', active);
-                btn.classList.toggle('shadow-xs', active);
-                btn.classList.toggle('font-bold', active);
-                btn.classList.toggle('text-indigo-600', active);
-            });
+            // 현재 폰트(글꼴) 및 글자 크기(px) 입력창 동기화
+            const fontInput = document.getElementById('node-font-input');
+            if (document.activeElement !== fontInput) {
+                fontInput.value = isMulti ? '' : (node.fontFamily || '');
+            }
+
+            const defaultPx = node.parentId === null ? 18 : (node.size === 'lg' ? 18 : (node.size === 'md' ? 15 : 13));
+            const currentFontSize = node.fontSize || defaultPx;
+            const fontSizeInput = document.getElementById('node-font-size-input');
+            if (document.activeElement !== fontSizeInput) {
+                fontSizeInput.value = currentFontSize;
+            }
 
             // 현재 도형 모양 버튼 강조 (단일 선택 시)
             document.querySelectorAll('.shape-btn').forEach(btn => {
@@ -2270,18 +2388,67 @@
                 showToast('모든 가지 스타일이 기본값으로 초기화되었습니다');
             });
 
-            // 글자 크기 변경 (선택된 모든 노드에 일괄 적용)
-            document.querySelectorAll('.size-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    if (state.selectedIds.length === 0) return;
-                    pushHistory();
-                    const sz = btn.dataset.size;
-                    state.selectedIds.forEach(id => {
-                        if (state.nodes[id]) state.nodes[id].size = sz;
-                    });
-                    saveToStorage();
-                    render();
+            // 컴퓨터 설치 폰트(글꼴) 변경 (선택된 모든 노드에 일괄 적용)
+            const applyFontFamilyToSelected = (rawFont) => {
+                if (state.selectedIds.length === 0) return;
+                const cleanFont = rawFont.trim();
+                pushHistory();
+                state.selectedIds.forEach(id => {
+                    if (state.nodes[id]) {
+                        state.nodes[id].fontFamily = cleanFont || null;
+                    }
                 });
+                saveToStorage();
+                render();
+            };
+
+            const nodeFontInput = document.getElementById('node-font-input');
+            nodeFontInput.addEventListener('change', (e) => {
+                applyFontFamilyToSelected(e.target.value);
+            });
+            nodeFontInput.addEventListener('keydown', (e) => {
+                e.stopPropagation();
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    applyFontFamilyToSelected(e.target.value);
+                    nodeFontInput.blur();
+                }
+            });
+
+            // 글자 크기(px) 세밀 조절 (- / + / 숫자 직접 입력)
+            const applyFontSizeToSelected = (newPx) => {
+                if (state.selectedIds.length === 0) return;
+                const clamped = Math.min(64, Math.max(10, Math.round(Number(newPx) || 14)));
+                pushHistory();
+                state.selectedIds.forEach(id => {
+                    if (state.nodes[id]) {
+                        state.nodes[id].fontSize = clamped;
+                    }
+                });
+                saveToStorage();
+                render();
+            };
+
+            const nodeFontSizeInput = document.getElementById('node-font-size-input');
+            nodeFontSizeInput.addEventListener('change', (e) => {
+                applyFontSizeToSelected(e.target.value);
+            });
+            nodeFontSizeInput.addEventListener('keydown', (e) => {
+                e.stopPropagation();
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    applyFontSizeToSelected(e.target.value);
+                    nodeFontSizeInput.blur();
+                }
+            });
+
+            document.getElementById('btn-font-size-dec').addEventListener('click', () => {
+                const cur = Number(nodeFontSizeInput.value) || 14;
+                applyFontSizeToSelected(cur - 2);
+            });
+            document.getElementById('btn-font-size-inc').addEventListener('click', () => {
+                const cur = Number(nodeFontSizeInput.value) || 14;
+                applyFontSizeToSelected(cur + 2);
             });
 
             // 도형 모양 변경 (기본 상자 / 원형 동그라미 - 다중 선택 일괄 적용 지원)
@@ -2352,9 +2519,11 @@
                     memoDrawer.classList.add('hidden');
                 }
             });
+
             document.getElementById('btn-close-memo').addEventListener('click', () => {
                 memoDrawer.classList.add('hidden');
             });
+
             memoTextarea.addEventListener('input', (e) => {
                 const id = getPrimarySelectedId();
                 if (!id || !state.nodes[id]) return;
@@ -2363,49 +2532,40 @@
                 renderNodes();
             });
 
-            // 노드 이미지 추가 및 크기 조절 팝오버 제어
+            // 이미지 첨부 팝오버 토글
             const nodeImagePopover = document.getElementById('node-image-popover');
             document.getElementById('tb-image').addEventListener('click', (e) => {
                 e.stopPropagation();
-                nodeImagePopover.classList.toggle('hidden');
+                if (state.selectedIds.length === 0) return;
                 nodeEdgePopover.classList.add('hidden');
+                nodeImagePopover.classList.toggle('hidden');
                 updateNodeToolbar();
             });
             nodeImagePopover.addEventListener('click', (e) => e.stopPropagation());
 
-            // 이미지 적용 공통 헬퍼 (PC 파일 DataURL 또는 외부 URL)
-            const applyImageToSelected = (imgSrc) => {
-                if (state.selectedIds.length === 0 || !imgSrc) return;
-                pushHistory();
-                state.selectedIds.forEach(id => {
-                    if (state.nodes[id]) {
-                        state.nodes[id].imageUrl = imgSrc;
-                        if (!state.nodes[id].imageWidth) state.nodes[id].imageWidth = 160;
-                    }
-                });
-                saveToStorage();
-                render();
-                showToast('이미지가 추가되었습니다');
-            };
-
-            // PC 사진 파일 업로드 (자동 리사이즈 압축으로 저장 용량 최적화)
+            // 이미지 파일 압축 및 DataURL 변환 헬퍼
             const processImageFileToDataUrl = (file, callback) => {
-                if (!file || !file.type.startsWith('image/')) return;
                 const reader = new FileReader();
                 reader.onload = (ev) => {
                     const img = new Image();
                     img.onload = () => {
-                        const maxDim = 640;
+                        const maxDim = 800;
                         let w = img.width;
                         let h = img.height;
                         if (w > maxDim || h > maxDim) {
-                            if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
-                            else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+                            if (w > h) {
+                                h = Math.round((h * maxDim) / w);
+                                w = maxDim;
+                            } else {
+                                w = Math.round((w * maxDim) / h);
+                                h = maxDim;
+                            }
                         }
                         const canvas = document.createElement('canvas');
                         canvas.width = w;
                         canvas.height = h;
-                        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
                         callback(canvas.toDataURL('image/webp', 0.85));
                     };
                     img.src = ev.target.result;
@@ -2413,16 +2573,26 @@
                 reader.readAsDataURL(file);
             };
 
+            // 내 PC에서 사진 선택 업로드
             document.getElementById('input-node-image-file').addEventListener('change', (e) => {
                 const file = e.target.files[0];
-                if (!file) return;
-                processImageFileToDataUrl(file, (compressedDataUrl) => {
-                    applyImageToSelected(compressedDataUrl);
+                if (!file || state.selectedIds.length === 0) return;
+                processImageFileToDataUrl(file, (dataUrl) => {
+                    pushHistory();
+                    state.selectedIds.forEach(id => {
+                        if (state.nodes[id]) {
+                            state.nodes[id].imageUrl = dataUrl;
+                            if (!state.nodes[id].imageWidth) state.nodes[id].imageWidth = 180;
+                        }
+                    });
+                    saveToStorage();
+                    render();
+                    showToast('이미지가 추가되었습니다');
                 });
                 e.target.value = '';
             });
 
-            // 윈도우 폴더(탐색기)에서 이미지 파일 드래그 앤 드롭 지원
+            // 윈도우 폴더(탐색기)에서 이미지 파일 드래그 앤 드롭 처리
             const dropOverlay = document.getElementById('canvas-drop-overlay');
             let dragEnterCounter = 0;
 
@@ -2438,12 +2608,10 @@
                 if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
                     e.preventDefault();
                     e.dataTransfer.dropEffect = 'copy';
-
-                    // 마우스 아래에 노드가 있으면 하이라이트 표시
                     document.querySelectorAll('.mindmap-node.drop-target-hover').forEach(el => el.classList.remove('drop-target-hover'));
-                    const targetNodeEl = e.target.closest ? e.target.closest('.mindmap-node') : null;
-                    if (targetNodeEl) {
-                        targetNodeEl.classList.add('drop-target-hover');
+                    const hoveredNodeEl = e.target.closest ? e.target.closest('.mindmap-node') : null;
+                    if (hoveredNodeEl) {
+                        hoveredNodeEl.classList.add('drop-target-hover');
                     }
                 }
             });
@@ -2467,27 +2635,27 @@
 
                 const imageFiles = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
                 if (imageFiles.length === 0) {
-                    showToast('이미지 파일(JPG, PNG, WEBP, GIF 등)만 드롭할 수 있습니다');
+                    showToast('이미지 파일(PNG, JPG, WEBP, GIF 등)만 넣을 수 있습니다');
                     return;
                 }
 
-                const targetNodeEl = e.target.closest ? e.target.closest('.mindmap-node') : null;
                 const [dropWorldX, dropWorldY] = screenToWorld(e.clientX, e.clientY);
+                const targetNodeEl = e.target.closest ? e.target.closest('.mindmap-node') : null;
 
                 if (targetNodeEl && state.nodes[targetNodeEl.dataset.id]) {
-                    // 1) 기존 노드 위에 드롭한 경우: 해당 노드에 이미지 바로 삽입
-                    const targetId = targetNodeEl.dataset.id;
+                    // 1) 기존 노드 위에 드롭한 경우: 해당 노드에 이미지 삽입
+                    const targetNode = state.nodes[targetNodeEl.dataset.id];
                     processImageFileToDataUrl(imageFiles[0], (dataUrl) => {
                         pushHistory();
-                        state.nodes[targetId].imageUrl = dataUrl;
-                        if (!state.nodes[targetId].imageWidth) state.nodes[targetId].imageWidth = 180;
-                        state.selectedIds = [targetId];
+                        targetNode.imageUrl = dataUrl;
+                        if (!targetNode.imageWidth) targetNode.imageWidth = 180;
+                        state.selectedIds = [targetNode.id];
                         saveToStorage();
                         render();
                         showToast('노드에 이미지가 삽입되었습니다');
                     });
                 } else {
-                    // 2) 빈 캔버스 위에 드롭한 경우: 드롭한 위치에 이미지가 담긴 새 노드 생성
+                    // 2) 빈 캔버스 위에 드롭한 경우: 파일명 없이 텍스트 빈칸으로 새 이미지 노드 생성
                     const parentId = getPrimarySelectedId() || Object.values(state.nodes).find(n => n.parentId === null)?.id || 'root';
                     const parent = state.nodes[parentId];
                     if (!parent) return;
@@ -2496,11 +2664,10 @@
                         processImageFileToDataUrl(file, (dataUrl) => {
                             pushHistory();
                             const newId = generateId();
-                            const cleanName = file.name.replace(/\.[^/.]+$/, '') || '이미지 메모';
                             state.nodes[newId] = {
                                 id: newId,
                                 parentId: parent.id,
-                                text: cleanName,
+                                text: '',
                                 x: dropWorldX + idx * 40,
                                 y: dropWorldY + idx * 40,
                                 color: parent.color || 'blue',
@@ -2519,26 +2686,134 @@
                 }
             });
 
+            // 클립보드 붙여넣기 (Ctrl + V) - 외부 이미지 및 텍스트 붙여넣기 지원
+            window.addEventListener('paste', (e) => {
+                // 텍스트 입력창이나 메모장, 노드 인라인 편집 중일 때는 기본 브라우저 붙여넣기 유지
+                if (state.editingId) return;
+                if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+                const clipboardData = e.clipboardData || window.clipboardData;
+                if (!clipboardData) return;
+
+                // 1) 클립보드에 이미지 파일/데이터가 있는 경우 (캡처 도구, 이미지 복사 등)
+                const items = Array.from(clipboardData.items || []);
+                const imageItem = items.find(item => item.type.startsWith('image/'));
+                if (imageItem) {
+                    e.preventDefault();
+                    const blob = imageItem.getAsFile();
+                    if (!blob) return;
+
+                    processImageFileToDataUrl(blob, (dataUrl) => {
+                        pushHistory();
+                        if (state.selectedIds.length > 0) {
+                            // 선택된 노드가 있으면 해당 노드에 이미지 삽입
+                            state.selectedIds.forEach(id => {
+                                if (state.nodes[id]) {
+                                    state.nodes[id].imageUrl = dataUrl;
+                                    if (!state.nodes[id].imageWidth) state.nodes[id].imageWidth = 180;
+                                }
+                            });
+                            saveToStorage();
+                            render();
+                            showToast('클립보드 이미지가 노드에 삽입되었습니다');
+                        } else {
+                            // 선택된 노드가 없으면 루트 옆에 텍스트 빈칸인 새 이미지 노드 생성
+                            const root = Object.values(state.nodes).find(n => n.parentId === null) || Object.values(state.nodes)[0];
+                            if (!root) return;
+                            const newId = generateId();
+                            const siblings = getChildren(root.id);
+                            state.nodes[newId] = {
+                                id: newId,
+                                parentId: root.id,
+                                text: '',
+                                x: root.x + 260,
+                                y: root.y + siblings.length * 90,
+                                color: 'blue',
+                                size: 'sm',
+                                shape: 'box',
+                                memo: '',
+                                imageUrl: dataUrl,
+                                imageWidth: 180
+                            };
+                            state.selectedIds = [newId];
+                            saveToStorage();
+                            render();
+                            showToast('클립보드 이미지로 새 노드가 생성되었습니다');
+                        }
+                    });
+                    return;
+                }
+
+                // 2) 클립보드에 일반 텍스트가 있는 경우 새 노드로 붙여넣기
+                const pastedText = clipboardData.getData('text/plain');
+                if (pastedText && pastedText.trim().length > 0) {
+                    e.preventDefault();
+                    const trimmed = pastedText.trim();
+                    const parentId = getPrimarySelectedId() || Object.values(state.nodes).find(n => n.parentId === null)?.id;
+                    const parent = parentId ? state.nodes[parentId] : null;
+                    if (!parent) return;
+
+                    pushHistory();
+                    const newId = generateId();
+                    const children = getChildren(parent.id);
+                    const offsetX = parent.parentId === null ? 260 : 230;
+                    const offsetY = children.length > 0
+                        ? (Math.max(...children.map(c => c.y)) - parent.y) + 75
+                        : 0;
+
+                    state.nodes[newId] = {
+                        id: newId,
+                        parentId: parent.id,
+                        text: trimmed,
+                        x: parent.x + offsetX,
+                        y: parent.y + offsetY,
+                        color: parent.color || 'indigo',
+                        size: parent.parentId === null ? 'md' : 'sm',
+                        shape: parent.shape || 'box',
+                        memo: ''
+                    };
+                    state.selectedIds = [newId];
+                    saveToStorage();
+                    render();
+                    showToast('복사한 텍스트로 새 노드가 생성되었습니다');
+                }
+            });
+
             // 이미지 URL 적용
             document.getElementById('btn-apply-image-url').addEventListener('click', () => {
                 const urlInput = document.getElementById('input-node-image-url');
-                const val = urlInput.value.trim();
-                if (!val) return;
-                applyImageToSelected(val);
+                const url = urlInput.value.trim();
+                if (!url || state.selectedIds.length === 0) return;
+                pushHistory();
+                state.selectedIds.forEach(id => {
+                    if (state.nodes[id]) {
+                        state.nodes[id].imageUrl = url;
+                        if (!state.nodes[id].imageWidth) state.nodes[id].imageWidth = 180;
+                    }
+                });
                 urlInput.value = '';
+                saveToStorage();
+                render();
+                showToast('이미지 URL이 적용되었습니다');
             });
 
-            // 이미지 크기 조절 슬라이더
+            // 이미지 크기 조절 슬라이더 (노드 크기도 이미지에 맞춰 함께 자동 조절)
             const imgWidthSlider = document.getElementById('node-image-width-slider');
             imgWidthSlider.addEventListener('input', (e) => {
                 if (state.selectedIds.length === 0) return;
                 const w = Number(e.target.value);
                 document.getElementById('node-image-width-val').textContent = `${w}px`;
                 state.selectedIds.forEach(id => {
-                    if (state.nodes[id] && state.nodes[id].imageUrl) {
-                        state.nodes[id].imageWidth = w;
-                        const wrap = nodesLayer.querySelector(`[data-id="${id}"] .node-image-wrapper`);
+                    const target = state.nodes[id];
+                    if (target && target.imageUrl) {
+                        target.imageWidth = w;
+                        const nodeEl = nodesLayer.querySelector(`[data-id="${id}"]`);
+                        const wrap = nodeEl ? nodeEl.querySelector('.node-image-wrapper') : null;
                         if (wrap) wrap.style.width = `${w}px`;
+                        if (target.widthMode === 'custom') {
+                            target.customWidth = w + 32;
+                            if (nodeEl) nodeEl.style.width = `${target.customWidth}px`;
+                        }
                     }
                 });
                 saveToStorage();
