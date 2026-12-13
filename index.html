@@ -398,28 +398,57 @@
                 <i data-lucide="redo-2" class="w-4 h-4"></i>
             </button>
 
-            <div class="w-px h-5 bg-slate-200 mx-1"></div>
+            <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
 
-            <button id="btn-add-root" class="px-3 py-1.5 rounded-xl hover:bg-indigo-50 text-indigo-700 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="새로운 중심 주제(제일 큰 노드) 추가">
-                <i data-lucide="plus-square" class="w-4 h-4 text-indigo-600"></i>
-                <span>중심 주제</span>
+            <!-- 중심 주제 추가 -->
+            <button id="btn-add-root" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs sm:text-sm flex items-center gap-1 transition-colors" title="새 중심 주제(큰 루트 노드) 추가">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">중심 주제 +</span>
             </button>
 
-            <div class="relative">
-                <button id="btn-auto-layout" class="px-3 py-1.5 rounded-xl hover:bg-indigo-50 text-indigo-600 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="선택한 노드들만 정렬 (가운데 / 왼쪽 / 오른쪽)">
-                    <i data-lucide="sparkles" class="w-4 h-4"></i>
-                    <span>자동 정렬</span>
-                    <i data-lucide="chevron-down" class="w-3 h-3 opacity-70"></i>
+            <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
+
+            <!-- 캔버스 도구 전환: 선택(V) / 펜(P) / 지우개(E) -->
+            <div class="flex items-center bg-slate-100 rounded-xl p-0.5 text-xs">
+                <button data-canvas-tool="select" class="canvas-tool-btn px-2 py-1 rounded-lg bg-white text-indigo-600 shadow-xs font-semibold flex items-center gap-1 transition-colors" title="선택 및 이동 모드 (V)">
+                    <i data-lucide="mouse-pointer-2" class="w-3.5 h-3.5"></i>
+                    <span class="hidden md:inline">선택</span>
                 </button>
-                <div id="auto-layout-menu" class="hidden absolute left-0 mt-2 w-60 glass-panel rounded-2xl p-2 shadow-xl z-50 border border-slate-200 space-y-1">
+                <button data-canvas-tool="pen" class="canvas-tool-btn px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 font-medium flex items-center gap-1 transition-colors" title="화이트보드 펜 그리기 (P)">
+                    <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+                    <span class="hidden md:inline">펜</span>
+                </button>
+                <button data-canvas-tool="eraser" class="canvas-tool-btn px-2 py-1 rounded-lg text-slate-600 hover:text-slate-900 font-medium flex items-center gap-1 transition-colors" title="필기 지우개 (E)">
+                    <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+                    <span class="hidden md:inline">지우개</span>
+                </button>
+            </div>
+
+            <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
+
+            <!-- 자동 정렬 드롭다운 -->
+            <div class="relative">
+                <button id="btn-auto-layout" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 font-medium text-xs sm:text-sm flex items-center gap-1 transition-colors" title="선택한 노드 기준 자동 정렬">
+                    <i data-lucide="layout-grid" class="w-4 h-4 text-indigo-500"></i>
+                    <span class="hidden sm:inline">자동 정렬</span>
+                    <i data-lucide="chevron-down" class="w-3 h-3 text-slate-400"></i>
+                </button>
+                <div id="auto-layout-menu" class="hidden absolute left-0 mt-2 w-64 glass-panel rounded-2xl p-2 shadow-xl z-50 border border-slate-200 space-y-1">
                     <div class="px-2.5 py-1 text-[11px] font-bold text-slate-500 border-b border-slate-100">
                         정렬 방향 선택 <span id="layout-scope-hint" class="text-indigo-600 font-semibold">(선택 노드 기준)</span>
                     </div>
+                    <button data-layout-dir="horizontal-center" class="layout-dir-btn w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs font-medium text-slate-700 flex items-center gap-2 transition-colors">
+                        <i data-lucide="align-center-horizontal" class="w-4 h-4 text-violet-600"></i>
+                        <div>
+                            <div class="font-semibold text-slate-800">가로 가운데 기준선 정렬</div>
+                            <div class="text-[10px] text-slate-400">가로로 놓인 도형들의 세로 중심을 일직선 맞춤</div>
+                        </div>
+                    </button>
                     <button data-layout-dir="center" class="layout-dir-btn w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs font-medium text-slate-700 flex items-center gap-2 transition-colors">
                         <i data-lucide="align-center" class="w-4 h-4 text-indigo-500"></i>
                         <div>
-                            <div class="font-semibold text-slate-800">가운데 기준 정렬</div>
-                            <div class="text-[10px] text-slate-400">선택 노드를 중심으로 좌우 균형 배치</div>
+                            <div class="font-semibold text-slate-800">세로·좌우 가운데 기준 정렬</div>
+                            <div class="text-[10px] text-slate-400">기준점을 중심으로 좌우 균형 / 세로 중심 맞춤</div>
                         </div>
                     </button>
                     <button data-layout-dir="left" class="layout-dir-btn w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs font-medium text-slate-700 flex items-center gap-2 transition-colors">
@@ -437,6 +466,13 @@
                         </div>
                     </button>
                     <div class="border-t border-slate-100 my-1"></div>
+                    <button id="btn-distribute-horizontal" class="w-full text-left px-3 py-2 rounded-xl hover:bg-amber-50 text-xs font-medium text-slate-700 flex items-center gap-2 transition-colors">
+                        <i data-lucide="align-horizontal-space-around" class="w-4 h-4 text-amber-500"></i>
+                        <div>
+                            <div class="font-semibold text-slate-800">가로 간격 공평하게 맞추기</div>
+                            <div class="text-[10px] text-slate-400">선택한 노드들 사이의 가로 여백 균등 분배</div>
+                        </div>
+                    </button>
                     <button id="btn-distribute-vertical" class="w-full text-left px-3 py-2 rounded-xl hover:bg-amber-50 text-xs font-medium text-slate-700 flex items-center gap-2 transition-colors">
                         <i data-lucide="align-vertical-space-around" class="w-4 h-4 text-amber-500"></i>
                         <div>
@@ -1335,128 +1371,72 @@
 
             state.nodes[newId] = {
                 id: newId,
-                parentId: parentId,
+                parentId: parent.id,
                 text: '새 아이디어',
                 x: parent.x + offsetX,
                 y: parent.y + offsetY,
                 color: nodeColor,
                 size: parent.parentId === null ? 'md' : 'sm',
                 shape: parent.shape || 'box',
-                memo: '',
-                edgeColor: parent.edgeColor || null,
-                edgeWidth: parent.edgeWidth || null
+                memo: ''
             };
 
             state.selectedIds = [newId];
+            state.selectedEdge = null;
             saveToStorage();
             render();
-            // 생성 직후 바로 텍스트 편집 모드로 전환
             startEditingNode(newId);
-        }
-
-        // 노드의 실제 적용될 가지 색상 및 굵기 계산 헬퍼
-        function getResolvedEdgeStyle(node) {
-            const theme = COLOR_THEMES[node.color] || COLOR_THEMES.indigo;
-            let color = node.edgeColor;
-            if (!color || color === 'auto') {
-                if (state.edgeDefaults.color && state.edgeDefaults.color !== 'auto') {
-                    color = state.edgeDefaults.color;
-                } else {
-                    color = theme.line;
-                }
-            }
-
-            let width = (node.edgeWidth !== null && node.edgeWidth !== undefined)
-                ? Number(node.edgeWidth)
-                : Number(state.edgeDefaults.width || 2.5);
-
-            return { color, width };
-        }
-
-        // 특정 노드 및 그 하위 모든 자손 노드에 가지 스타일 일괄 적용
-        function applyEdgeStyleToDescendants(rootNodeIds, edgeColor, edgeWidth) {
-            const ids = Array.isArray(rootNodeIds) ? rootNodeIds : [rootNodeIds];
-            pushHistory();
-            function applyRecursive(id) {
-                const target = state.nodes[id];
-                if (!target) return;
-                if (target.parentId !== null) {
-                    target.edgeColor = edgeColor;
-                    target.edgeWidth = edgeWidth;
-                }
-                getChildren(id).forEach(child => applyRecursive(child.id));
-            }
-            ids.forEach(id => applyRecursive(id));
-            saveToStorage();
-            render();
-            showToast('하위 가지 전체에 스타일이 적용되었습니다');
         }
 
         // 형제 노드 추가
         function addSiblingNode(nodeId) {
-            const node = state.nodes[nodeId];
-            if (!node) return;
-            if (node.parentId === null) {
-                // 루트 노드에서 Enter 누르면 하위 노드 추가
-                addChildNode(nodeId);
+            const target = state.nodes[nodeId];
+            if (!target) return;
+
+            if (target.parentId === null) {
+                if (target.isDetached) {
+                    pushHistory();
+                    const newId = generateId();
+                    state.nodes[newId] = {
+                        id: newId,
+                        parentId: null,
+                        isDetached: true,
+                        text: '새 노드',
+                        x: target.x,
+                        y: target.y + 85,
+                        color: target.color || 'indigo',
+                        size: target.size || 'sm',
+                        shape: target.shape || 'box',
+                        memo: ''
+                    };
+                    state.selectedIds = [newId];
+                    state.selectedEdge = null;
+                    saveToStorage();
+                    render();
+                    startEditingNode(newId);
+                } else {
+                    addMainRootNode();
+                }
                 return;
             }
-            addChildNode(node.parentId);
+
+            addChildNode(target.parentId);
         }
 
-        // 단일 또는 다중 선택된 노드 및 하위 서브트리 삭제
-        function deleteNodes(targetIds) {
-            const allMainRoots = Object.values(state.nodes).filter(n => n.parentId === null && !n.isDetached);
-            const ids = (Array.isArray(targetIds) ? targetIds : [targetIds])
-                .filter(id => {
-                    const n = state.nodes[id];
-                    if (!n) return false;
-                    // 중심 주제가 2개 이상이면 중심 주제도 삭제 허용 (단, 마지막 1개는 보호)
-                    if (n.parentId === null && !n.isDetached) {
-                        return allMainRoots.length > 1;
-                    }
-                    return true;
-                });
-
-            if (ids.length === 0) {
-                showToast('마지막 남은 중심 주제는 삭제할 수 없습니다');
-                return;
-            }
-
-            pushHistory();
-            const firstParentId = state.nodes[ids[0]]?.parentId || Object.keys(state.nodes).find(k => !ids.includes(k)) || 'root';
-
-            // 재귀적으로 자식 삭제 및 관련 추가 가지 정리
-            function removeRecursive(id) {
-                if (!state.nodes[id]) return;
-                getChildren(id).forEach(child => removeRecursive(child.id));
-                state.extraEdges = (state.extraEdges || []).filter(e => e.fromId !== id && e.toId !== id);
-                delete state.nodes[id];
-            }
-            ids.forEach(id => removeRecursive(id));
-
-            state.selectedIds = state.nodes[firstParentId] ? [firstParentId] : [];
-            state.editingId = null;
-            memoDrawer.classList.add('hidden');
-            saveToStorage();
-            render();
-            showToast(ids.length > 1 ? `${ids.length}개 노드 그룹이 삭제되었습니다` : '노드가 삭제되었습니다');
-        }
-
-        // 새로운 중심 주제(제일 큰 루트 노드) 추가
+        // 중심 주제(큰 루트 노드) 새로 추가
         function addMainRootNode() {
             pushHistory();
-            const existingRoots = Object.values(state.nodes).filter(n => n.parentId === null && !n.isDetached);
+            const roots = Object.values(state.nodes).filter(n => n.parentId === null && !n.isDetached);
             const paletteKeys = ['indigo', 'blue', 'emerald', 'amber', 'rose', 'purple'];
-            const nextColor = paletteKeys[existingRoots.length % paletteKeys.length];
+            const nextColor = paletteKeys[roots.length % paletteKeys.length];
 
-            let targetX = 0;
-            let targetY = 0;
-            if (existingRoots.length > 0) {
-                const maxY = Math.max(...existingRoots.map(r => r.y));
-                const firstRoot = existingRoots[0];
-                targetX = firstRoot.x;
-                targetY = maxY + 260;
+            let spawnX = 0;
+            let spawnY = 0;
+            if (roots.length > 0) {
+                const maxY = Math.max(...Object.values(state.nodes).map(n => n.y));
+                const baseRoot = roots[0];
+                spawnX = baseRoot.x;
+                spawnY = maxY + 180;
             }
 
             const newId = generateId();
@@ -1464,9 +1444,9 @@
                 id: newId,
                 parentId: null,
                 isDetached: false,
-                text: `중심 주제 ${existingRoots.length + 1}`,
-                x: targetX,
-                y: targetY,
+                text: '새 중심 주제',
+                x: spawnX,
+                y: spawnY,
                 color: nextColor,
                 size: 'lg',
                 shape: 'box',
@@ -1478,13 +1458,140 @@
             saveToStorage();
             render();
             startEditingNode(newId);
-            showToast('새로운 중심 주제가 추가되었습니다');
+            showToast('새 중심 주제가 추가되었습니다');
         }
 
-        // 선택한 노드(들)만 지정된 방향('center' | 'left' | 'right')으로 실제 박스 크기 기준 부분 자동 정렬
+        // 선택된 노드 및 그 하위 트리 삭제 (최소 1개의 중심 주제는 유지)
+        function deleteNodes(ids) {
+            if (!ids || ids.length === 0) return;
+
+            const allMainRoots = Object.values(state.nodes).filter(n => n.parentId === null && !n.isDetached);
+            const toDeleteSet = new Set();
+
+            const collectSubtree = (nid) => {
+                if (!state.nodes[nid] || toDeleteSet.has(nid)) return;
+                toDeleteSet.add(nid);
+                getChildren(nid).forEach(child => collectSubtree(child.id));
+            };
+
+            ids.forEach(id => {
+                const node = state.nodes[id];
+                if (!node) return;
+                if (node.parentId === null && !node.isDetached) {
+                    const remainingRoots = allMainRoots.filter(r => !toDeleteSet.has(r.id) && r.id !== id);
+                    if (remainingRoots.length === 0) {
+                        showToast('최소 1개의 중심 주제는 유지되어야 합니다');
+                        return;
+                    }
+                }
+                collectSubtree(id);
+            });
+
+            if (toDeleteSet.size === 0) return;
+
+            pushHistory();
+            toDeleteSet.forEach(id => {
+                delete state.nodes[id];
+            });
+
+            state.extraEdges = (state.extraEdges || []).filter(
+                ex => !toDeleteSet.has(ex.fromId) && !toDeleteSet.has(ex.toId)
+            );
+
+            state.selectedIds = state.selectedIds.filter(id => !toDeleteSet.has(id));
+            state.selectedEdge = null;
+            memoDrawer.classList.add('hidden');
+            saveToStorage();
+            render();
+            showToast('선택한 노드가 삭제되었습니다');
+        }
+
+        // 노드의 가지(연결선) 실제 색상 및 굵기 계산 헬퍼
+        function getResolvedEdgeStyle(node) {
+            const theme = COLOR_THEMES[node?.color] || COLOR_THEMES.indigo;
+            const color = (node && node.edgeColor && node.edgeColor !== 'auto')
+                ? node.edgeColor
+                : (state.edgeDefaults.color !== 'auto' ? state.edgeDefaults.color : theme.line);
+            const width = (node && node.edgeWidth != null)
+                ? Number(node.edgeWidth)
+                : Number(state.edgeDefaults.width || 2.5);
+            return { color, width };
+        }
+
+        // 선택한 노드(들)의 하위 가지 전체에 동일한 가지 색상·굵기 일괄 적용
+        function applyEdgeStyleToDescendants(rootIds, edgeColor, edgeWidth) {
+            if (!rootIds || rootIds.length === 0) return;
+            pushHistory();
+
+            const visited = new Set();
+            const traverse = (nid) => {
+                if (visited.has(nid)) return;
+                visited.add(nid);
+                const node = state.nodes[nid];
+                if (!node) return;
+                if (node.parentId !== null) {
+                    node.edgeColor = edgeColor;
+                    node.edgeWidth = edgeWidth;
+                }
+                getChildren(nid).forEach(child => traverse(child.id));
+            };
+
+            rootIds.forEach(id => traverse(id));
+            saveToStorage();
+            render();
+            showToast('하위 가지 전체에 선 스타일이 적용되었습니다');
+        }
+
+        // 선택한 노드(들)만 지정된 방향('horizontal-center' | 'center' | 'left' | 'right')으로 실제 박스 크기 기준 부분 자동 정렬
         function autoLayout(direction = 'right', animate = false) {
             const BRANCH_GAP_X = 72; // 부모 박스와 자식 박스 사이의 순수 여백 간격
             const SIBLING_GAP_Y = 24; // 형제 박스 사이의 순수 세로 여백 간격
+
+            // 1. 정렬 대상 노드 결정: 선택된 노드가 있으면 선택된 노드들만 대상으로 처리
+            let targetIds = state.selectedIds.filter(id => Boolean(state.nodes[id]));
+            if (targetIds.length === 0) {
+                targetIds = Object.values(state.nodes)
+                    .filter(n => n.parentId === null)
+                    .map(n => n.id);
+            }
+            if (targetIds.length === 0) return;
+
+            const targetSet = new Set(targetIds);
+
+            // 기본 parentId 뿐만 아니라 새로 추가 후 가지 연결(extraEdges)로 이어진 관계까지 포함한 가상 트리 구성
+            const virtualParentMap = {};
+            Object.values(state.nodes).forEach(n => {
+                if (n.parentId && state.nodes[n.parentId]) {
+                    virtualParentMap[n.id] = n.parentId;
+                }
+            });
+
+            const isVirtualAncestor = (ancestorId, nodeId) => {
+                let cur = virtualParentMap[nodeId];
+                const visited = new Set();
+                while (cur && !visited.has(cur)) {
+                    if (cur === ancestorId) return true;
+                    visited.add(cur);
+                    cur = virtualParentMap[cur];
+                }
+                return false;
+            };
+
+            (state.extraEdges || []).forEach(ex => {
+                if (!state.nodes[ex.fromId] || !state.nodes[ex.toId]) return;
+                // 선택된 노드들 사이에 추가 가지가 연결되어 있고 아직 대상 내부 부모가 없다면 계층 연결로 인식
+                if (targetSet.has(ex.fromId) && targetSet.has(ex.toId)) {
+                    const existingParent = virtualParentMap[ex.toId];
+                    if ((!existingParent || !targetSet.has(existingParent)) && !isVirtualAncestor(ex.toId, ex.fromId)) {
+                        virtualParentMap[ex.toId] = ex.fromId;
+                    }
+                }
+            });
+
+            // 가상 트리 기준 자식 노드 목록 반환 헬퍼
+            function getLayoutChildren(parentId) {
+                return Object.values(state.nodes).filter(n => virtualParentMap[n.id] === parentId);
+            }
 
             // 노드의 실제 화면상 가로·세로 크기(월드 좌표 기준) 측정 헬퍼
             function getNodeDimensions(nodeId) {
@@ -1505,7 +1612,7 @@
             // 노드의 하위 가지가 펼쳐진 방향('left' | 'right' | 'center') 판별 헬퍼
             function getBranchDirection(nodeId) {
                 const parent = state.nodes[nodeId];
-                const children = getChildren(nodeId);
+                const children = getLayoutChildren(nodeId);
                 if (!parent || children.length === 0) return 'right';
                 let leftCount = 0;
                 let rightCount = 0;
@@ -1521,7 +1628,7 @@
             // 서브트리 필요 높이 계산 (실제 노드 높이 + 여백 반영)
             function calcSubtreeHeight(nodeId) {
                 const { h: selfH } = getNodeDimensions(nodeId);
-                const children = getChildren(nodeId);
+                const children = getLayoutChildren(nodeId);
                 if (children.length === 0) return selfH + SIBLING_GAP_Y;
                 if (getBranchDirection(nodeId) === 'center') {
                     let rightTotal = 0;
@@ -1546,7 +1653,7 @@
                 node.x = centerX;
                 node.y = startY + height / 2;
 
-                const children = getChildren(nodeId);
+                const children = getLayoutChildren(nodeId);
                 let currentY = startY;
                 children.forEach(child => {
                     const childHeight = calcSubtreeHeight(child.id);
@@ -1564,7 +1671,7 @@
                 rootNode.x = anchorX;
                 rootNode.y = anchorY;
 
-                const children = getChildren(rootId);
+                const children = getLayoutChildren(rootId);
                 if (children.length === 0) return;
 
                 const rightGroup = [];
@@ -1595,32 +1702,84 @@
                 });
             }
 
-            // 1. 정렬 대상 노드 결정: 선택된 노드가 있으면 선택된 노드들만 대상으로 처리
-            let targetIds = state.selectedIds.filter(id => Boolean(state.nodes[id]));
-            if (targetIds.length === 0) {
-                targetIds = Object.values(state.nodes)
-                    .filter(n => n.parentId === null)
-                    .map(n => n.id);
-            }
-            if (targetIds.length === 0) return;
-
             // 선택된 노드들 중 상위(조상) 노드가 이미 함께 선택된 경우 중복 서브트리 이동 방지
-            const targetSet = new Set(targetIds);
-            const topSelectedIds = targetIds.filter(id => {
-                let cur = state.nodes[id]?.parentId;
+            const topSelectedIds = targetIds.filter(id => !isVirtualAncestorInSet(id, targetSet, virtualParentMap));
+            function isVirtualAncestorInSet(nodeId, set, pMap) {
+                let cur = pMap[nodeId];
                 const visited = new Set();
                 while (cur && !visited.has(cur)) {
-                    if (targetSet.has(cur)) return false;
+                    if (set.has(cur)) return true;
                     visited.add(cur);
-                    cur = state.nodes[cur]?.parentId;
+                    cur = pMap[cur];
                 }
-                return true;
-            });
+                return false;
+            }
+
+            // 가로 가운데 기준선 정렬: 부모-자식 연결 여부와 관계없이 선택한 모든 노드의 세로 중심(도형 가운데)을 일직선 맞춤
+            if (direction === 'horizontal-center') {
+                if (targetIds.length < 2) {
+                    showToast('가로 가운데 기준선 정렬을 하려면 2개 이상의 노드를 선택해주세요');
+                    return;
+                }
+
+                pushHistory();
+
+                const horizontalItems = targetIds.map(id => {
+                    const n = state.nodes[id];
+                    const dim = getNodeDimensions(id);
+                    return { node: n, w: dim.w, h: dim.h };
+                }).sort((a, b) => a.node.x - b.node.x);
+
+                // 선택한 모든 도형의 세로 정중앙(y) 평균을 기준선으로 산출
+                const targetCenterY = Math.round(
+                    horizontalItems.reduce((sum, item) => sum + item.node.y, 0) / horizontalItems.length
+                );
+
+                const MIN_HORIZONTAL_GAP = 36;
+                let prevRightEdge = null;
+
+                horizontalItems.forEach((item, idx) => {
+                    const oldX = item.node.x;
+                    const oldY = item.node.y;
+                    let nextX = oldX;
+
+                    // 가로 순서대로 배치하되 도형끼리 겹치는 경우에만 최소 간격 확보
+                    if (idx > 0 && prevRightEdge !== null) {
+                        const minCenterX = prevRightEdge + MIN_HORIZONTAL_GAP + item.w / 2;
+                        if (nextX < minCenterX) {
+                            nextX = Math.round(minCenterX);
+                        }
+                    }
+
+                    const dx = nextX - oldX;
+                    const dy = targetCenterY - oldY;
+
+                    // 선택되지 않은 하위 자식 노드들도 부모 이동량만큼 함께 평행 이동
+                    const shiftSubtree = (nid) => {
+                        const target = state.nodes[nid];
+                        if (!target) return;
+                        target.x += dx;
+                        target.y += dy;
+                        getLayoutChildren(nid).forEach(ch => {
+                            if (!targetSet.has(ch.id)) shiftSubtree(ch.id);
+                        });
+                    };
+                    shiftSubtree(item.node.id);
+
+                    prevRightEdge = item.node.x + item.w / 2;
+                });
+
+                saveToStorage();
+                render();
+                if (animate) fitToScreen(true);
+                showToast(`선택한 ${horizontalItems.length}개 노드의 가로 가운데 기준선이 정렬되었습니다`);
+                return;
+            }
 
             pushHistory();
 
-            // 여러 노드를 직접 선택했을 때(하위 노드가 연결된 노드 포함) 실제 박스 모서리(왼쪽 끝 / 가운데 / 오른쪽 끝) 및 높이 기준으로 정렬
             if (topSelectedIds.length > 1) {
+                // 여러 독립 노드를 직접 선택했을 때 실제 박스 모서리(왼쪽 끝 / 가운데 / 오른쪽 끝) 및 높이 기준으로 정렬
                 const selectedItems = topSelectedIds.map(id => {
                     const n = state.nodes[id];
                     const dim = getNodeDimensions(id);
@@ -1657,7 +1816,7 @@
                     }
 
                     const alignedY = Math.round(currentTopY + item.subtreeH / 2);
-                    const children = getChildren(item.node.id);
+                    const children = getLayoutChildren(item.node.id);
 
                     if (children.length === 0) {
                         item.node.x = alignedX;
@@ -1672,7 +1831,7 @@
                     currentTopY += item.subtreeH;
                 });
             } else {
-                // 단일 선택된 서브트리 루트의 실제 박스 크기를 기준으로 하위 트리 정렬
+                // 단일 선택된 서브트리 루트(및 가지로 연결된 노드들)의 실제 박스 크기를 기준으로 하위 트리 가로 확장 정렬
                 const dirSign = direction === 'left' ? -1 : 1;
                 topSelectedIds.forEach(rootId => {
                     const rootNode = state.nodes[rootId];
@@ -1693,10 +1852,64 @@
             render();
             if (animate) fitToScreen(true);
 
-            const dirLabel = direction === 'center' ? '가운데' : (direction === 'left' ? '왼쪽' : '오른쪽');
+            const dirLabelMap = {
+                'horizontal-center': '가로 가운데 기준선',
+                'center': '세로·좌우 가운데',
+                'left': '왼쪽 방향',
+                'right': '오른쪽 방향'
+            };
+            const dirLabel = dirLabelMap[direction] || '오른쪽 방향';
             showToast(state.selectedIds.length > 0
                 ? `선택한 노드 크기를 기준으로 ${dirLabel} 정렬되었습니다`
                 : `전체 주제가 ${dirLabel} 기준으로 정렬되었습니다`);
+        }
+
+        // 선택한 노드들 사이의 가로(너비) 여백 공간을 공평하게 균등 분배
+        function distributeSelectedHorizontalSpacing() {
+            const targetIds = state.selectedIds.filter(id => Boolean(state.nodes[id]));
+            if (targetIds.length < 3) {
+                showToast('가로 간격을 공평하게 맞추려면 3개 이상의 노드를 선택해주세요');
+                return;
+            }
+
+            const items = targetIds.map(id => {
+                const node = state.nodes[id];
+                const domEl = nodesLayer.querySelector(`[data-id="${id}"]`);
+                const w = (domEl && domEl.offsetWidth > 0)
+                    ? domEl.offsetWidth
+                    : ((node.widthMode === 'custom' && node.customWidth) ? node.customWidth : 160);
+                return {
+                    node,
+                    w,
+                    left: node.x - w / 2,
+                    right: node.x + w / 2
+                };
+            }).sort((a, b) => a.node.x - b.node.x);
+
+            const firstItem = items[0];
+            const lastItem = items[items.length - 1];
+            const totalSpan = lastItem.right - firstItem.left;
+            const totalNodesWidth = items.reduce((sum, item) => sum + item.w, 0);
+            const equalGap = (totalSpan - totalNodesWidth) / (items.length - 1);
+
+            pushHistory();
+
+            let cursorLeft = firstItem.left;
+            items.forEach((item, idx) => {
+                if (idx === 0) {
+                    cursorLeft = item.right + equalGap;
+                    return;
+                }
+                if (idx === items.length - 1) {
+                    return;
+                }
+                item.node.x = Math.round(cursorLeft + item.w / 2);
+                cursorLeft += item.w + equalGap;
+            });
+
+            saveToStorage();
+            render();
+            showToast(`${items.length}개 노드의 사이 가로 간격을 공평하게 맞추었습니다`);
         }
 
         // 선택한 노드들 사이의 세로(높이) 여백 공간을 공평하게 균등 분배
@@ -1781,11 +1994,13 @@
                 return false;
             };
 
-            if (toNode.parentId === null && toNode.isDetached && !isAncestor(toId, fromId)) {
+            const totalRootCount = Object.values(state.nodes).filter(n => n.parentId === null).length;
+
+            if (toNode.parentId === null && (toNode.isDetached || totalRootCount > 1) && !isAncestor(toId, fromId)) {
                 toNode.parentId = fromId;
                 toNode.isDetached = false;
-            } else if (fromNode.parentId === null && fromNode.isDetached && !isAncestor(fromId, toId)) {
-                // 출발 노드가 붙여넣기한 독립 노드인 경우에도 기본 부모-자식 가지로 자연스럽게 승격 연결
+            } else if (fromNode.parentId === null && (fromNode.isDetached || totalRootCount > 1) && !isAncestor(fromId, toId)) {
+                // 출발 노드가 붙여넣기한 독립 노드 또는 추가 중심 주제인 경우에도 기본 부모-자식 가지로 승격 연결
                 fromNode.parentId = toId;
                 fromNode.isDetached = false;
             } else {
@@ -1892,8 +2107,10 @@
             });
 
             const w = state.edgeDefaults.width || 2.5;
-            document.getElementById('global-edge-width-slider').value = w;
-            document.getElementById('global-edge-width-label').textContent = `${w}px`;
+            const widthSlider = document.getElementById('global-edge-width-slider');
+            const widthLabel = document.getElementById('global-edge-width-label');
+            if (widthSlider) widthSlider.value = w;
+            if (widthLabel) widthLabel.textContent = `${w}px`;
         }
 
         // 전체 화면 렌더링 통합 함수 (변환, 연결선, 자유 드로잉, 노드, 툴바 동기화)
@@ -3090,6 +3307,11 @@
                     autoLayoutMenu.classList.add('hidden');
                     autoLayout(dir, false);
                 });
+            });
+
+            document.getElementById('btn-distribute-horizontal').addEventListener('click', () => {
+                autoLayoutMenu.classList.add('hidden');
+                distributeSelectedHorizontalSpacing();
             });
 
             document.getElementById('btn-distribute-vertical').addEventListener('click', () => {
