@@ -1233,6 +1233,7 @@
             render();
             showToast('다시 실행되었습니다');
         }
+
         // 복사해 둔 노드들을 가지 없이 독립된 노드(들)로 붙여넣기 (글꼴·크기·색상·도형·이미지·메모 그대로 유지)
         function pasteCopiedNodes() {
             if (!internalCopiedNodes || internalCopiedNodes.length === 0) return false;
@@ -1501,11 +1502,36 @@
                 return { w: estW, h: estH };
             }
 
+            // 노드의 하위 가지가 펼쳐진 방향('left' | 'right' | 'center') 판별 헬퍼
+            function getBranchDirection(nodeId) {
+                const parent = state.nodes[nodeId];
+                const children = getChildren(nodeId);
+                if (!parent || children.length === 0) return 'right';
+                let leftCount = 0;
+                let rightCount = 0;
+                children.forEach(c => {
+                    if (c.x < parent.x - 15) leftCount++;
+                    else rightCount++;
+                });
+                if (leftCount > 0 && rightCount > 0) return 'center';
+                if (leftCount > 0) return 'left';
+                return 'right';
+            }
+
             // 서브트리 필요 높이 계산 (실제 노드 높이 + 여백 반영)
             function calcSubtreeHeight(nodeId) {
                 const { h: selfH } = getNodeDimensions(nodeId);
                 const children = getChildren(nodeId);
                 if (children.length === 0) return selfH + SIBLING_GAP_Y;
+                if (getBranchDirection(nodeId) === 'center') {
+                    let rightTotal = 0;
+                    let leftTotal = 0;
+                    children.forEach((c, idx) => {
+                        if (idx % 2 === 0) rightTotal += calcSubtreeHeight(c.id);
+                        else leftTotal += calcSubtreeHeight(c.id);
+                    });
+                    return Math.max(selfH + SIBLING_GAP_Y, rightTotal, leftTotal);
+                }
                 let childrenTotal = 0;
                 children.forEach(c => {
                     childrenTotal += calcSubtreeHeight(c.id);
@@ -1573,59 +1599,80 @@
             let targetIds = state.selectedIds.filter(id => Boolean(state.nodes[id]));
             if (targetIds.length === 0) {
                 targetIds = Object.values(state.nodes)
-                    .filter(n => n.parentId === null && !n.isDetached)
+                    .filter(n => n.parentId === null)
                     .map(n => n.id);
             }
             if (targetIds.length === 0) return;
 
-            pushHistory();
-
+            // 선택된 노드들 중 상위(조상) 노드가 이미 함께 선택된 경우 중복 서브트리 이동 방지
             const targetSet = new Set(targetIds);
             const topSelectedIds = targetIds.filter(id => {
-                let cur = state.nodes[id];
-                while (cur && cur.parentId) {
-                    if (targetSet.has(cur.parentId)) return false;
-                    cur = state.nodes[cur.parentId];
+                let cur = state.nodes[id]?.parentId;
+                const visited = new Set();
+                while (cur && !visited.has(cur)) {
+                    if (targetSet.has(cur)) return false;
+                    visited.add(cur);
+                    cur = state.nodes[cur]?.parentId;
                 }
                 return true;
             });
 
-            // 여러 노드를 직접 선택했을 때 실제 박스 모서리(왼쪽 끝 / 가운데 / 오른쪽 끝) 및 높이 기준으로 정렬
-            const allLeafSelected = topSelectedIds.length > 1 && topSelectedIds.every(id => getChildren(id).length === 0);
+            pushHistory();
 
-            if (allLeafSelected) {
-                const selectedNodes = topSelectedIds.map(id => {
+            // 여러 노드를 직접 선택했을 때(하위 노드가 연결된 노드 포함) 실제 박스 모서리(왼쪽 끝 / 가운데 / 오른쪽 끝) 및 높이 기준으로 정렬
+            if (topSelectedIds.length > 1) {
+                const selectedItems = topSelectedIds.map(id => {
                     const n = state.nodes[id];
                     const dim = getNodeDimensions(id);
-                    return { node: n, w: dim.w, h: dim.h };
+                    return {
+                        node: n,
+                        w: dim.w,
+                        h: dim.h,
+                        subtreeH: calcSubtreeHeight(id),
+                        branchDir: getBranchDirection(id)
+                    };
                 }).sort((a, b) => a.node.y - b.node.y);
 
-                const leftEdges = selectedNodes.map(item => item.node.x - item.w / 2);
-                const rightEdges = selectedNodes.map(item => item.node.x + item.w / 2);
-                const centerXs = selectedNodes.map(item => item.node.x);
+                const leftEdges = selectedItems.map(item => item.node.x - item.w / 2);
+                const rightEdges = selectedItems.map(item => item.node.x + item.w / 2);
+                const centerXs = selectedItems.map(item => item.node.x);
 
                 const targetLeftEdge = Math.min(...leftEdges);
                 const targetRightEdge = Math.max(...rightEdges);
                 const targetCenterX = centerXs.reduce((a, b) => a + b, 0) / centerXs.length;
 
-                let currentTopY = Math.min(...selectedNodes.map(item => item.node.y - item.h / 2));
+                let currentTopY = Math.min(...selectedItems.map(item => item.node.y - item.subtreeH / 2));
 
-                selectedNodes.forEach(item => {
+                selectedItems.forEach(item => {
+                    let alignedX;
                     if (direction === 'left') {
                         // 각 박스의 왼쪽 끝 모서리가 일직선으로 맞도록 배치
-                        item.node.x = Math.round(targetLeftEdge + item.w / 2);
+                        alignedX = Math.round(targetLeftEdge + item.w / 2);
                     } else if (direction === 'right') {
                         // 각 박스의 오른쪽 끝 모서리가 일직선으로 맞도록 배치
-                        item.node.x = Math.round(targetRightEdge - item.w / 2);
+                        alignedX = Math.round(targetRightEdge - item.w / 2);
                     } else {
                         // 각 박스의 가로 중심이 일직선으로 맞도록 배치
-                        item.node.x = Math.round(targetCenterX);
+                        alignedX = Math.round(targetCenterX);
                     }
-                    item.node.y = Math.round(currentTopY + item.h / 2);
-                    currentTopY += item.h + SIBLING_GAP_Y;
+
+                    const alignedY = Math.round(currentTopY + item.subtreeH / 2);
+                    const children = getChildren(item.node.id);
+
+                    if (children.length === 0) {
+                        item.node.x = alignedX;
+                        item.node.y = alignedY;
+                    } else if (item.branchDir === 'center') {
+                        layoutCenteredSubtree(item.node.id, alignedX, alignedY);
+                    } else {
+                        const branchSign = item.branchDir === 'left' ? -1 : 1;
+                        layoutDirectionalSubtree(item.node.id, alignedX, currentTopY, item.subtreeH, branchSign);
+                    }
+
+                    currentTopY += item.subtreeH;
                 });
             } else {
-                // 선택된 서브트리 루트의 실제 박스 크기를 기준으로 하위 트리 정렬
+                // 단일 선택된 서브트리 루트의 실제 박스 크기를 기준으로 하위 트리 정렬
                 const dirSign = direction === 'left' ? -1 : 1;
                 topSelectedIds.forEach(rootId => {
                     const rootNode = state.nodes[rootId];
@@ -3536,6 +3583,24 @@
             document.getElementById('btn-font-size-inc').addEventListener('click', () => {
                 const cur = Number(nodeFontSizeInput.value) || 14;
                 applyFontSizeToSelected(cur + 2);
+            });
+
+            // 글자 프리셋 크기 (작게 / 보통 / 크게)
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (state.selectedIds.length === 0) return;
+                    pushHistory();
+                    const size = btn.dataset.size;
+                    const pxMap = { sm: 13, md: 15, lg: 18 };
+                    state.selectedIds.forEach(id => {
+                        if (state.nodes[id]) {
+                            state.nodes[id].size = size;
+                            state.nodes[id].fontSize = pxMap[size] || 14;
+                        }
+                    });
+                    saveToStorage();
+                    render();
+                });
             });
 
             // 도형 모양 변경 (기본 상자 / 원형 동그라미 - 다중 선택 일괄 적용 지원)
