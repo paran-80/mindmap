@@ -57,6 +57,61 @@
             pointer-events: none;
         }
 
+        /* 화이트보드 자유 드로잉 SVG 레이어 */
+        #drawings-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            overflow: visible;
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        /* 펜 / 지우개 모드 활성화 시 커서 및 노드 인터랙션 제어 */
+        #canvas-container.mode-pen {
+            cursor: crosshair !important;
+        }
+        #canvas-container.mode-eraser {
+            cursor: cell !important;
+        }
+        #canvas-container.mode-pen .mindmap-node,
+        #canvas-container.mode-eraser .mindmap-node {
+            pointer-events: none;
+        }
+
+        /* 노드 내부 이미지 및 크기 조절 핸들 */
+        .node-image-wrapper {
+            position: relative;
+            display: inline-block;
+            margin-bottom: 6px;
+            border-radius: 10px;
+            overflow: hidden;
+            line-height: 0;
+        }
+        .node-image-wrapper img {
+            display: block;
+            width: 100%;
+            height: auto;
+            border-radius: 10px;
+            pointer-events: none;
+        }
+        .img-resize-handle {
+            position: absolute;
+            right: 4px;
+            bottom: 4px;
+            width: 16px;
+            height: 16px;
+            background: rgba(79, 70, 229, 0.92);
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            cursor: nwse-resize;
+            z-index: 40;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+        }
+        .img-resize-handle:hover {
+            transform: scale(1.2);
+        }
+
         /* 노드 스타일 */
         .mindmap-node {
             position: absolute;
@@ -135,6 +190,30 @@
             z-index: 45;
         }
 
+        /* 외부 파일 드래그 앤 드롭 하이라이트 */
+        .mindmap-node.drop-target-hover {
+            outline: 3px dashed #0ea5e9 !important;
+            outline-offset: 4px;
+            transform: translate(-50%, -50%) scale(1.05);
+        }
+
+        #canvas-drop-overlay {
+            position: fixed;
+            inset: 16px;
+            border: 3px dashed #38bdf8;
+            background: rgba(240, 249, 255, 0.72);
+            backdrop-filter: blur(4px);
+            border-radius: 24px;
+            z-index: 60;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #canvas-drop-overlay.hidden {
+            display: none !important;
+        }
+
         .mindmap-node.dragging {
             transition: none !important;
             cursor: grabbing;
@@ -187,6 +266,31 @@
             background: #cbd5e1;
             border-radius: 9999px;
         }
+
+        /* 이동 가능한 플로팅 패널 드래그 핸들 */
+        .panel-drag-handle {
+            cursor: grab;
+            touch-action: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #94a3b8;
+            padding: 4px 2px;
+            border-radius: 6px;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+        .panel-drag-handle:hover {
+            color: #4f46e5;
+            background-color: rgba(241, 245, 249, 0.9);
+        }
+        .panel-drag-handle:active {
+            cursor: grabbing;
+        }
+        .floating-panel-dragging {
+            opacity: 0.94;
+            box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.18) !important;
+            z-index: 55 !important;
+        }
     </style>
 </head>
 <body class="text-slate-800">
@@ -194,7 +298,10 @@
     <!-- 상단 플로팅 헤더 & 메인 툴바 -->
     <header class="fixed top-4 left-4 right-4 z-40 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         <!-- 좌측: 브랜드 및 맵 제목 -->
-        <div class="glass-panel rounded-2xl px-4 py-2.5 flex items-center gap-3 pointer-events-auto">
+        <div id="panel-title-bar" data-panel-id="titleBar" class="glass-panel rounded-2xl px-3 py-2.5 flex items-center gap-2.5 pointer-events-auto">
+            <div class="panel-drag-handle" title="드래그하여 창 이동 (더블클릭 시 원래 위치로 복귀)">
+                <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+            </div>
             <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-sm">
                 <i data-lucide="network" class="w-4 h-4"></i>
             </div>
@@ -209,7 +316,10 @@
         </div>
 
         <!-- 중앙: 핵심 액션 (실행취소, 다시실행, 자동정렬, 템플릿) -->
-        <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+        <div id="panel-main-bar" data-panel-id="mainBar" class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto">
+            <div class="panel-drag-handle pl-1" title="드래그하여 창 이동 (더블클릭 시 원래 위치로 복귀)">
+                <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+            </div>
             <button id="btn-undo" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 disabled:opacity-35 disabled:hover:bg-transparent transition-colors" title="실행 취소 (Ctrl+Z)">
                 <i data-lucide="undo-2" class="w-4 h-4"></i>
             </button>
@@ -223,6 +333,24 @@
                 <i data-lucide="sparkles" class="w-4 h-4"></i>
                 <span>자동 정렬</span>
             </button>
+
+            <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
+
+            <!-- 화이트보드 펜 / 지우개 도구 모드 전환 -->
+            <div class="flex items-center bg-slate-100 rounded-xl p-0.5 gap-0.5" title="마인드맵 선택 / 화이트보드 펜 / 지우개 모드">
+                <button data-canvas-tool="select" class="canvas-tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 bg-white text-indigo-600 shadow-xs transition-colors" title="기본 선택 및 이동 모드 (V)">
+                    <i data-lucide="mouse-pointer-2" class="w-3.5 h-3.5"></i>
+                    <span class="hidden md:inline">선택</span>
+                </button>
+                <button data-canvas-tool="pen" class="canvas-tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-slate-600 hover:text-slate-900 transition-colors" title="화이트보드 자유 펜 그리기 (P)">
+                    <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+                    <span class="hidden md:inline">펜</span>
+                </button>
+                <button data-canvas-tool="eraser" class="canvas-tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-slate-600 hover:text-slate-900 transition-colors" title="그린 선 지우개 (E)">
+                    <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+                    <span class="hidden md:inline">지우개</span>
+                </button>
+            </div>
 
             <!-- 전체 연결선(가지) 기본 스타일 설정 -->
             <div class="relative">
@@ -322,7 +450,10 @@
     </header>
 
     <!-- 선택된 노드 전용 플로팅 스타일/편집 툴바 (노드 선택 시 표시) -->
-    <div id="node-toolbar" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2 transition-all max-w-[95vw]">
+    <div id="node-toolbar" data-panel-id="nodeToolbar" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2 transition-shadow max-w-[95vw]">
+        <div class="panel-drag-handle" title="드래그하여 도구 창 위치 이동 (더블클릭 시 중앙 복귀)">
+            <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+        </div>
         <!-- 다중 선택 배지 (2개 이상 선택 시 표시) -->
         <div id="multi-select-badge" class="hidden px-2.5 py-1 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center gap-1">
             <i data-lucide="layers" class="w-3.5 h-3.5"></i>
@@ -464,13 +595,106 @@
             <span>메모</span>
         </button>
 
+        <!-- 이미지 추가 및 크기 조절 버튼 -->
+        <div class="relative">
+            <button id="tb-image" class="px-2.5 py-1.5 rounded-xl hover:bg-sky-50 text-slate-700 hover:text-sky-700 text-xs font-medium flex items-center gap-1 transition-colors" title="노드에 이미지 추가 및 크기 조절">
+                <i data-lucide="image-plus" class="w-3.5 h-3.5 text-sky-500"></i>
+                <span>이미지</span>
+            </button>
+
+            <!-- 이미지 설정 팝오버 -->
+            <div id="node-image-popover" class="hidden absolute right-0 sm:left-1/2 sm:-translate-x-1/2 mt-2 w-72 glass-panel rounded-2xl p-4 shadow-2xl z-50 border border-slate-200 space-y-3 text-left">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <i data-lucide="image" class="w-3.5 h-3.5 text-sky-600"></i> 노드 이미지 첨부 & 크기
+                    </span>
+                    <button id="btn-remove-node-image" class="hidden text-[11px] text-rose-500 hover:underline font-medium">이미지 삭제</button>
+                </div>
+
+                <!-- PC 파일 업로드 -->
+                <div>
+                    <label class="w-full py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors border border-sky-200/70">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                        <span>내 PC에서 사진 선택</span>
+                        <input id="input-node-image-file" type="file" accept="image/*" class="hidden" />
+                    </label>
+                </div>
+
+                <!-- 이미지 URL 입력 -->
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">또는 이미지 주소(URL) 붙여넣기</label>
+                    <div class="flex gap-1.5">
+                        <input id="input-node-image-url" type="url" placeholder="https://..."
+                            class="flex-1 text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-sky-500" />
+                        <button id="btn-apply-image-url" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">적용</button>
+                    </div>
+                </div>
+
+                <!-- 이미지 크기 조절 슬라이더 (이미지 있을 때 표시) -->
+                <div id="node-image-size-section" class="hidden pt-2 border-t border-slate-100">
+                    <div class="flex justify-between items-center mb-1">
+                        <label class="text-[11px] font-semibold text-slate-500">이미지 가로 크기</label>
+                        <span id="node-image-width-val" class="text-[11px] font-bold text-sky-600">160px</span>
+                    </div>
+                    <input type="range" id="node-image-width-slider" min="60" max="480" step="10" value="160"
+                        class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-sky-600" />
+                    <p class="text-[10px] text-slate-400 mt-1">💡 이미지 우측 하단 파란 점을 드래그해도 크기가 조절됩니다.</p>
+                </div>
+            </div>
+        </div>
+
         <button id="tb-delete" class="p-1.5 rounded-xl hover:bg-rose-50 text-rose-500 transition-colors" title="노드 삭제 (Delete)">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
         </button>
     </div>
 
+    <!-- 화이트보드 펜/지우개 전용 플로팅 툴바 (펜 또는 지우개 모드일 때 표시) -->
+    <div id="pen-toolbar" data-panel-id="penToolbar" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2.5 shadow-xl max-w-[95vw]">
+        <div class="panel-drag-handle" title="드래그하여 필기 창 이동 (더블클릭 시 중앙 복귀)">
+            <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+        </div>
+        <span class="text-xs font-bold text-indigo-600 flex items-center gap-1">
+            <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i> 화이트보드 필기
+        </span>
+        <div class="w-px h-5 bg-slate-200"></div>
+
+        <!-- 펜 색상 팔레트 -->
+        <div class="flex items-center gap-1.5">
+            <button data-pen-color="#1e293b" class="pen-color-btn w-5 h-5 rounded-full bg-slate-800 ring-2 ring-indigo-600 ring-offset-1 hover:scale-110 transition-transform" title="검정"></button>
+            <button data-pen-color="#ef4444" class="pen-color-btn w-5 h-5 rounded-full bg-red-500 ring-offset-1 hover:scale-110 transition-transform" title="빨강"></button>
+            <button data-pen-color="#3b82f6" class="pen-color-btn w-5 h-5 rounded-full bg-blue-500 ring-offset-1 hover:scale-110 transition-transform" title="파랑"></button>
+            <button data-pen-color="#10b981" class="pen-color-btn w-5 h-5 rounded-full bg-emerald-500 ring-offset-1 hover:scale-110 transition-transform" title="초록"></button>
+            <button data-pen-color="#f59e0b" class="pen-color-btn w-5 h-5 rounded-full bg-amber-500 ring-offset-1 hover:scale-110 transition-transform" title="노랑/주황"></button>
+            <button data-pen-color="#8b5cf6" class="pen-color-btn w-5 h-5 rounded-full bg-violet-500 ring-offset-1 hover:scale-110 transition-transform" title="보라"></button>
+            <input type="color" id="pen-custom-color" value="#1e293b" class="w-5 h-5 rounded cursor-pointer border-0 p-0 bg-transparent" title="직접 펜 색상 선택" />
+        </div>
+
+        <div class="w-px h-5 bg-slate-200"></div>
+
+        <!-- 펜 굵기 조절 -->
+        <div class="flex items-center gap-1.5">
+            <span class="text-[11px] font-semibold text-slate-500">굵기</span>
+            <input type="range" id="pen-width-slider" min="1.5" max="16" step="0.5" value="3.5"
+                class="w-20 h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+            <span id="pen-width-val" class="text-[11px] font-bold text-indigo-600 w-9">3.5px</span>
+        </div>
+
+        <div class="w-px h-5 bg-slate-200"></div>
+
+        <!-- 전체 필기 지우기 & 선택 모드 복귀 -->
+        <button id="btn-clear-drawings" class="px-2.5 py-1 rounded-xl hover:bg-rose-50 text-rose-600 text-xs font-semibold flex items-center gap-1 transition-colors" title="캔버스에 그린 모든 필기 지우기">
+            <i data-lucide="trash" class="w-3.5 h-3.5"></i> 필기 전체 삭제
+        </button>
+        <button id="btn-exit-pen" class="px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition-colors">
+            완료
+        </button>
+    </div>
+
     <!-- 우측 하단 줌 & 뷰 컨트롤 플로팅 바 -->
-    <div class="fixed bottom-5 right-5 z-30 glass-panel rounded-2xl p-1.5 flex items-center gap-1">
+    <div id="panel-zoom-bar" data-panel-id="zoomBar" class="fixed bottom-5 right-5 z-30 glass-panel rounded-2xl p-1.5 flex items-center gap-1">
+        <div class="panel-drag-handle pl-1" title="드래그하여 줌 컨트롤 이동 (더블클릭 시 원래 위치 복귀)">
+            <i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i>
+        </div>
         <button id="btn-zoom-out" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors" title="축소 (-)">
             <i data-lucide="minus" class="w-4 h-4"></i>
         </button>
@@ -494,11 +718,14 @@
     </div>
 
     <!-- 우측 노드 메모 드로어 -->
-    <aside id="memo-drawer" class="hidden fixed top-24 right-5 w-72 sm:w-80 glass-panel rounded-2xl p-4 z-40 shadow-2xl flex flex-col gap-3">
+    <aside id="memo-drawer" data-panel-id="memoDrawer" class="hidden fixed top-24 right-5 w-72 sm:w-80 glass-panel rounded-2xl p-4 z-40 shadow-2xl flex flex-col gap-3">
         <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-            <div class="flex items-center gap-2 font-semibold text-sm text-slate-800">
+            <div class="flex items-center gap-1.5 font-semibold text-sm text-slate-800">
+                <div class="panel-drag-handle" title="드래그하여 메모 창 이동 (더블클릭 시 원래 위치 복귀)">
+                    <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+                </div>
                 <i data-lucide="sticky-note" class="w-4 h-4 text-amber-500"></i>
-                <span id="memo-node-title" class="truncate max-w-[180px]">노드 메모</span>
+                <span id="memo-node-title" class="truncate max-w-[165px]">노드 메모</span>
             </div>
             <button id="btn-close-memo" class="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600">
                 <i data-lucide="x" class="w-4 h-4"></i>
@@ -514,11 +741,20 @@
         <div id="world">
             <!-- 연결선 SVG -->
             <svg id="edges-layer" width="1" height="1"></svg>
+            <!-- 화이트보드 자유 드로잉 SVG -->
+            <svg id="drawings-layer" width="1" height="1"></svg>
             <!-- 노드 컨테이너 -->
             <div id="nodes-layer"></div>
         </div>
         <!-- 다중 선택 드래그 박스 -->
         <div id="selection-box" class="hidden"></div>
+        <!-- 윈도우 폴더 이미지 드래그 앤 드롭 안내 오버레이 -->
+        <div id="canvas-drop-overlay" class="hidden">
+            <div class="bg-white/95 px-6 py-4 rounded-2xl shadow-xl border border-sky-200 flex items-center gap-3 text-sky-700 font-bold text-sm sm:text-base">
+                <i data-lucide="image-plus" class="w-6 h-6 text-sky-500"></i>
+                <span>노드 위에 놓으면 이미지 삽입, 빈 화면에 놓으면 새 이미지 노드 생성!</span>
+            </div>
+        </div>
     </main>
 
     <!-- 단축키 안내 모달 -->
@@ -653,6 +889,7 @@
 
         // 애플리케이션 전역 상태
         const STORAGE_KEY = 'mindmap_studio_data_v1';
+        const PANEL_POS_STORAGE_KEY = 'mindmap_studio_panel_positions_v1';
         const MAX_HISTORY = 40;
         let historyStack = [];
         let redoStack = [];
@@ -660,11 +897,15 @@
         let state = {
             title: '신규 서비스 런칭 기획',
             nodes: {},
+            drawings: [], // 화이트보드 자유 펜 스트로크 배열 [{ id, points: [[x,y],...], color, width }]
             edgeDefaults: {
                 color: 'auto', // 'auto' 또는 hex 색상 코드
                 width: 2.5,
                 type: 'bezier' // 'bezier' 또는 'straight'
             },
+            canvasTool: 'select', // 'select' | 'pen' | 'eraser'
+            penColor: '#1e293b',
+            penWidth: 3.5,
             selectedIds: [], // 다중 선택 지원 배열
             editingId: null,
             pan: { x: window.innerWidth / 2 - 180, y: window.innerHeight / 2 },
@@ -675,6 +916,7 @@
         const canvasContainer = document.getElementById('canvas-container');
         const worldEl = document.getElementById('world');
         const edgesLayer = document.getElementById('edges-layer');
+        const drawingsLayer = document.getElementById('drawings-layer');
         const nodesLayer = document.getElementById('nodes-layer');
         const mapTitleInput = document.getElementById('map-title-input');
         const saveStatusEl = document.getElementById('save-status');
@@ -698,6 +940,7 @@
                     if (parsed && parsed.nodes && Object.keys(parsed.nodes).length > 0) {
                         state.title = parsed.title || '나의 마인드맵';
                         state.nodes = parsed.nodes;
+                        state.drawings = Array.isArray(parsed.drawings) ? parsed.drawings : [];
                         if (parsed.edgeDefaults) {
                             state.edgeDefaults = { ...state.edgeDefaults, ...parsed.edgeDefaults };
                         }
@@ -718,6 +961,7 @@
                 const payload = {
                     title: state.title,
                     nodes: state.nodes,
+                    drawings: state.drawings,
                     edgeDefaults: state.edgeDefaults,
                     updatedAt: Date.now()
                 };
@@ -733,6 +977,7 @@
             const snapshot = JSON.stringify({
                 title: state.title,
                 nodes: state.nodes,
+                drawings: state.drawings,
                 edgeDefaults: state.edgeDefaults
             });
             if (historyStack.length > 0 && historyStack[historyStack.length - 1] === snapshot) return;
@@ -744,11 +989,12 @@
 
         function undo() {
             if (historyStack.length === 0) return;
-            const current = JSON.stringify({ title: state.title, nodes: state.nodes, edgeDefaults: state.edgeDefaults });
+            const current = JSON.stringify({ title: state.title, nodes: state.nodes, drawings: state.drawings, edgeDefaults: state.edgeDefaults });
             redoStack.push(current);
             const prev = JSON.parse(historyStack.pop());
             state.title = prev.title;
             state.nodes = prev.nodes;
+            state.drawings = prev.drawings || [];
             if (prev.edgeDefaults) state.edgeDefaults = prev.edgeDefaults;
             mapTitleInput.value = state.title;
             state.selectedIds = state.selectedIds.filter(id => Boolean(state.nodes[id]));
@@ -760,11 +1006,12 @@
 
         function redo() {
             if (redoStack.length === 0) return;
-            const current = JSON.stringify({ title: state.title, nodes: state.nodes, edgeDefaults: state.edgeDefaults });
+            const current = JSON.stringify({ title: state.title, nodes: state.nodes, drawings: state.drawings, edgeDefaults: state.edgeDefaults });
             historyStack.push(current);
             const next = JSON.parse(redoStack.pop());
             state.title = next.title;
             state.nodes = next.nodes;
+            state.drawings = next.drawings || [];
             if (next.edgeDefaults) state.edgeDefaults = next.edgeDefaults;
             mapTitleInput.value = state.title;
             updateHistoryButtons();
@@ -953,50 +1200,129 @@
 
             saveToStorage();
             render();
-            if (animate) {
-                fitToScreen(true);
-                showToast('깔끔하게 자동 정렬되었습니다');
-            }
+            if (animate) fitToScreen(true);
+            showToast('트리 구조로 자동 정렬되었습니다');
         }
 
-        // 전체 노드가 화면 중앙에 들어오도록 줌/팬 조정
+        // 전체 노드와 필기가 화면 중앙에 들어오도록 뷰 맞춤
         function fitToScreen(smooth = true) {
             const nodes = Object.values(state.nodes);
             if (nodes.length === 0) return;
 
             let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
             nodes.forEach(n => {
-                minX = Math.min(minX, n.x - 120);
-                maxX = Math.max(maxX, n.x + 120);
-                minY = Math.min(minY, n.y - 50);
-                maxY = Math.max(maxY, n.y + 50);
+                minX = Math.min(minX, n.x - 140);
+                maxX = Math.max(maxX, n.x + 140);
+                minY = Math.min(minY, n.y - 70);
+                maxY = Math.max(maxY, n.y + 70);
             });
 
-            const contentW = Math.max(maxX - minX, 300);
-            const contentH = Math.max(maxY - minY, 200);
-            const padding = 140;
+            (state.drawings || []).forEach(stroke => {
+                (stroke.points || []).forEach(([px, py]) => {
+                    minX = Math.min(minX, px);
+                    maxX = Math.max(maxX, px);
+                    minY = Math.min(minY, py);
+                    maxY = Math.max(maxY, py);
+                });
+            });
 
-            const scaleX = (window.innerWidth - padding * 2) / contentW;
-            const scaleY = (window.innerHeight - padding * 2) / contentH;
-            const targetZoom = Math.min(Math.max(Math.min(scaleX, scaleY), 0.35), 1.15);
+            const padding = 100;
+            const contentW = Math.max(200, maxX - minX + padding * 2);
+            const contentH = Math.max(200, maxY - minY + padding * 2);
+
+            const viewW = window.innerWidth;
+            const viewH = window.innerHeight;
+            const targetZoom = Math.min(1.2, Math.max(0.3, Math.min(viewW / contentW, viewH / contentH)));
 
             const centerX = (minX + maxX) / 2;
             const centerY = (minY + maxY) / 2;
 
-            state.zoom = targetZoom;
-            state.pan.x = window.innerWidth / 2 - centerX * targetZoom;
-            state.pan.y = window.innerHeight / 2 - centerY * targetZoom;
+            state.zoom = +targetZoom.toFixed(2);
+            state.pan.x = viewW / 2 - centerX * state.zoom;
+            state.pan.y = viewH / 2 - centerY * state.zoom;
 
-            updateWorldTransform();
+            if (smooth) {
+                worldEl.style.transition = 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)';
+                updateWorldTransform();
+                setTimeout(() => { worldEl.style.transition = ''; }, 360);
+            } else {
+                updateWorldTransform();
+            }
         }
 
-        // 전체 화면 렌더링 통합 함수 (변환, 연결선, 노드, 툴바 동기화)
+        // 전체 가지 기본 설정 드롭다운 UI 동기화
+        function updateGlobalEdgeUI() {
+            const currentType = state.edgeDefaults.type || 'bezier';
+            document.querySelectorAll('.global-edge-type-btn').forEach(btn => {
+                const active = btn.dataset.edgeType === currentType;
+                btn.classList.toggle('bg-white', active);
+                btn.classList.toggle('text-indigo-600', active);
+                btn.classList.toggle('shadow-xs', active);
+                btn.classList.toggle('text-slate-600', !active);
+            });
+
+            const currentColor = state.edgeDefaults.color || 'auto';
+            document.querySelectorAll('.global-edge-color-btn').forEach(btn => {
+                const active = btn.dataset.globalEdgeColor === currentColor;
+                btn.classList.toggle('ring-2', active);
+                btn.classList.toggle('ring-indigo-600', active);
+            });
+
+            const w = state.edgeDefaults.width || 2.5;
+            document.getElementById('global-edge-width-slider').value = w;
+            document.getElementById('global-edge-width-label').textContent = `${w}px`;
+        }
+
+        // 전체 화면 렌더링 통합 함수 (변환, 연결선, 자유 드로잉, 노드, 툴바 동기화)
         function render() {
             updateWorldTransform();
             renderEdges();
+            renderDrawings();
             renderNodes();
             updateNodeToolbar();
             updateHistoryButtons();
+        }
+
+        // 화이트보드 자유 드로잉 SVG 렌더링
+        function renderDrawings() {
+            let html = '';
+            (state.drawings || []).forEach(stroke => {
+                if (!stroke.points || stroke.points.length === 0) return;
+                if (stroke.points.length === 1) {
+                    const [x, y] = stroke.points[0];
+                    html += `<circle cx="${x}" cy="${y}" r="${stroke.width / 2}" fill="${stroke.color}" />`;
+                } else {
+                    const d = stroke.points.map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt[0].toFixed(1)} ${pt[1].toFixed(1)}`).join(' ');
+                    html += `<path d="${d}" fill="none" stroke="${stroke.color}" stroke-width="${stroke.width}" stroke-linecap="round" stroke-linejoin="round" />`;
+                }
+            });
+            drawingsLayer.innerHTML = html;
+        }
+
+        // 캔버스 도구 모드 전환 ('select' | 'pen' | 'eraser')
+        function setCanvasTool(tool) {
+            state.canvasTool = tool;
+            canvasContainer.classList.remove('mode-pen', 'mode-eraser');
+            if (tool === 'pen') canvasContainer.classList.add('mode-pen');
+            if (tool === 'eraser') canvasContainer.classList.add('mode-eraser');
+
+            document.querySelectorAll('.canvas-tool-btn').forEach(btn => {
+                const active = btn.dataset.canvasTool === tool;
+                btn.classList.toggle('bg-white', active);
+                btn.classList.toggle('text-indigo-600', active);
+                btn.classList.toggle('shadow-xs', active);
+                btn.classList.toggle('text-slate-600', !active);
+            });
+
+            const penToolbar = document.getElementById('pen-toolbar');
+            if (tool === 'pen' || tool === 'eraser') {
+                state.selectedIds = [];
+                nodeToolbar.classList.add('hidden');
+                penToolbar.classList.remove('hidden');
+                renderNodes();
+            } else {
+                penToolbar.classList.add('hidden');
+            }
         }
 
         // 월드 줌/팬 CSS 적용
@@ -1062,7 +1388,7 @@
 
                 const el = document.createElement('div');
                 el.dataset.id = node.id;
-                el.className = `mindmap-node group rounded-2xl shadow-sm flex items-center justify-center text-center select-none ${isSelected ? 'selected' : ''}`;
+                el.className = `mindmap-node group rounded-2xl shadow-sm flex flex-col items-center justify-center text-center select-none ${isSelected ? 'selected' : ''}`;
                 el.style.left = `${node.x}px`;
                 el.style.top = `${node.y}px`;
 
@@ -1136,6 +1462,56 @@
                         input.select();
                     }, 10);
                 } else {
+                    // 첨부된 이미지가 있는 경우 상단에 이미지 + 우측 하단 크기 조절 핸들 렌더링
+                    if (node.imageUrl) {
+                        const imgWrap = document.createElement('div');
+                        imgWrap.className = 'node-image-wrapper';
+                        const imgW = node.imageWidth || 160;
+                        imgWrap.style.width = `${imgW}px`;
+
+                        const imgEl = document.createElement('img');
+                        imgEl.src = node.imageUrl;
+                        imgEl.alt = node.text || '노드 이미지';
+                        imgEl.onerror = () => {
+                            imgEl.src = 'https://placehold.co/320x200/e2e8f0/475569?text=Image+Not+Found';
+                        };
+                        imgWrap.appendChild(imgEl);
+
+                        if (isSelected) {
+                            const imgHandle = document.createElement('div');
+                            imgHandle.className = 'img-resize-handle';
+                            imgHandle.title = '드래그하여 이미지 크기 조절';
+                            imgHandle.addEventListener('mousedown', (e) => {
+                                e.stopPropagation();
+                                e.preventDefault();
+                                pushHistory();
+                                const startX = e.clientX;
+                                const startImgW = node.imageWidth || 160;
+
+                                const onImgMove = (ev) => {
+                                    const delta = (ev.clientX - startX) / state.zoom;
+                                    const nextImgW = Math.round(Math.min(480, Math.max(60, startImgW + delta)));
+                                    node.imageWidth = nextImgW;
+                                    imgWrap.style.width = `${nextImgW}px`;
+                                    document.getElementById('node-image-width-slider').value = nextImgW;
+                                    document.getElementById('node-image-width-val').textContent = `${nextImgW}px`;
+                                };
+
+                                const onImgUp = () => {
+                                    window.removeEventListener('mousemove', onImgMove);
+                                    window.removeEventListener('mouseup', onImgUp);
+                                    saveToStorage();
+                                };
+
+                                window.addEventListener('mousemove', onImgMove);
+                                window.addEventListener('mouseup', onImgUp);
+                            });
+                            imgWrap.appendChild(imgHandle);
+                        }
+
+                        el.appendChild(imgWrap);
+                    }
+
                     const label = document.createElement('span');
                     label.className = 'whitespace-pre-wrap leading-snug';
                     label.innerHTML = `${escapeHtml(node.text)}${memoBadge}`;
@@ -1457,6 +1833,16 @@
             const sampleWidth = node.customWidth || 220;
             document.getElementById('node-width-slider').value = sampleWidth;
             document.getElementById('node-width-val').textContent = `${sampleWidth}px`;
+
+            // 이미지 팝오버 UI 동기화
+            const hasImg = Boolean(node.imageUrl);
+            document.getElementById('btn-remove-node-image').classList.toggle('hidden', !hasImg);
+            document.getElementById('node-image-size-section').classList.toggle('hidden', !hasImg);
+            if (hasImg) {
+                const iw = node.imageWidth || 160;
+                document.getElementById('node-image-width-slider').value = iw;
+                document.getElementById('node-image-width-val').textContent = `${iw}px`;
+            }
         }
 
         // 메모 드로어 열기
@@ -1476,6 +1862,7 @@
 
             state.title = tpl.title;
             state.nodes = JSON.parse(JSON.stringify(tpl.nodes));
+            state.drawings = [];
             state.selectedIds = ['root'];
             state.editingId = null;
             mapTitleInput.value = state.title;
@@ -1486,42 +1873,91 @@
             fitToScreen(true);
         }
 
+        // 스크린 좌표를 월드(캔버스 내부) 좌표로 변환
+        function screenToWorld(clientX, clientY) {
+            const rect = canvasContainer.getBoundingClientRect();
+            return [
+                (clientX - rect.left - state.pan.x) / state.zoom,
+                (clientY - rect.top - state.pan.y) / state.zoom
+            ];
+        }
+
+        // 지우개 좌표 근처의 스트로크 삭제 헬퍼
+        function eraseStrokesNear(wx, wy) {
+            const threshold = 16 / state.zoom;
+            const prevLen = state.drawings.length;
+            state.drawings = state.drawings.filter(stroke => {
+                return !stroke.points.some(([px, py]) => Math.hypot(px - wx, py - wy) <= threshold);
+            });
+            if (state.drawings.length !== prevLen) {
+                renderDrawings();
+                return true;
+            }
+            return false;
+        }
+
         // 이벤트 바인딩
         function bindEvents() {
-            // 캔버스 배경 패닝 및 바깥 영역 드래그 다중 선택 박스(Marquee)
+            // 캔버스 배경 패닝, 화이트보드 펜/지우개 드로잉 및 바깥 영역 드래그 다중 선택 박스(Marquee)
             let isPanning = false;
             let panStartX = 0, panStartY = 0;
+
+            let isDrawing = false;
+            let currentStroke = null;
+            let isErasing = false;
+            let erasedAny = false;
 
             let isMarqueeSelecting = false;
             let marqueeStartX = 0, marqueeStartY = 0;
             let marqueeBaseSelected = [];
             const selectionBoxEl = document.getElementById('selection-box');
 
-            canvasContainer.addEventListener('mousedown', (e) => {
-                if (e.target !== canvasContainer && e.target !== worldEl && e.target !== edgesLayer) return;
+            const handleCanvasDown = (clientX, clientY, button, shiftKey, altKey, target) => {
+                if (button === 1 || altKey) {
+                    isPanning = true;
+                    panStartX = clientX - state.pan.x;
+                    panStartY = clientY - state.pan.y;
+                    return;
+                }
+
+                // 펜 모드: 자유 그리기 시작
+                if (state.canvasTool === 'pen' && button === 0) {
+                    pushHistory();
+                    isDrawing = true;
+                    const pt = screenToWorld(clientX, clientY);
+                    currentStroke = {
+                        id: generateId(),
+                        color: state.penColor,
+                        width: state.penWidth,
+                        points: [pt]
+                    };
+                    state.drawings.push(currentStroke);
+                    renderDrawings();
+                    return;
+                }
+
+                // 지우개 모드: 터치/드래그 지우기 시작
+                if (state.canvasTool === 'eraser' && button === 0) {
+                    pushHistory();
+                    isErasing = true;
+                    const [wx, wy] = screenToWorld(clientX, clientY);
+                    erasedAny = eraseStrokesNear(wx, wy);
+                    return;
+                }
+
+                if (target !== canvasContainer && target !== worldEl && target !== edgesLayer && target !== drawingsLayer) return;
                 if (state.editingId) {
                     const editor = document.querySelector('.node-editor');
                     if (editor) finishEditingNode(state.editingId, editor.value);
                 }
 
-                // Shift를 누르거나 우클릭/가운데 버튼이 아닌 빈 공간 좌클릭 드래그 시 선택 박스 모드,
-                // 단, 그냥 빈 공간을 드래그할 때 다중 선택 박스를 띄우고 Space+드래그 또는 우클릭 드래그로 패닝하거나,
-                // 사용자의 직관적인 요청("밖에서 드래그를 하면 노드를 한번에 여러개 선택")에 맞춰 좌클릭 배경 드래그는 선택 박스로 동작!
-                // (휠 클릭/드래그 또는 Space+드래그 또는 Shift 없이 짧게 클릭 시 선택 해제, 터치는 패닝 유지)
-                if (e.button === 1 || e.altKey) {
-                    isPanning = true;
-                    panStartX = e.clientX - state.pan.x;
-                    panStartY = e.clientY - state.pan.y;
-                    return;
-                }
-
-                if (e.button === 0) {
+                if (button === 0) {
                     isMarqueeSelecting = true;
-                    marqueeStartX = e.clientX;
-                    marqueeStartY = e.clientY;
-                    marqueeBaseSelected = e.shiftKey ? [...state.selectedIds] : [];
+                    marqueeStartX = clientX;
+                    marqueeStartY = clientY;
+                    marqueeBaseSelected = shiftKey ? [...state.selectedIds] : [];
 
-                    if (!e.shiftKey) {
+                    if (!shiftKey) {
                         state.selectedIds = [];
                         updateNodeToolbar();
                         render();
@@ -1533,21 +1969,44 @@
                     selectionBoxEl.style.height = '0px';
                     selectionBoxEl.classList.remove('hidden');
                 }
-            });
+            };
 
-            window.addEventListener('mousemove', (e) => {
+            canvasContainer.addEventListener('mousedown', (e) => {
+                handleCanvasDown(e.clientX, e.clientY, e.button, e.shiftKey, e.altKey, e.target);
+            });
+            canvasContainer.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1 && (state.canvasTool === 'pen' || state.canvasTool === 'eraser')) {
+                    const t = e.touches[0];
+                    handleCanvasDown(t.clientX, t.clientY, 0, false, false, e.target);
+                }
+            }, { passive: true });
+
+            const handleCanvasMove = (clientX, clientY) => {
                 if (isPanning) {
-                    state.pan.x = e.clientX - panStartX;
-                    state.pan.y = e.clientY - panStartY;
+                    state.pan.x = clientX - panStartX;
+                    state.pan.y = clientY - panStartY;
                     updateWorldTransform();
                     return;
                 }
 
+                if (isDrawing && currentStroke) {
+                    const pt = screenToWorld(clientX, clientY);
+                    currentStroke.points.push(pt);
+                    renderDrawings();
+                    return;
+                }
+
+                if (isErasing) {
+                    const [wx, wy] = screenToWorld(clientX, clientY);
+                    if (eraseStrokesNear(wx, wy)) erasedAny = true;
+                    return;
+                }
+
                 if (isMarqueeSelecting) {
-                    const left = Math.min(marqueeStartX, e.clientX);
-                    const top = Math.min(marqueeStartY, e.clientY);
-                    const width = Math.abs(e.clientX - marqueeStartX);
-                    const height = Math.abs(e.clientY - marqueeStartY);
+                    const left = Math.min(marqueeStartX, clientX);
+                    const top = Math.min(marqueeStartY, clientY);
+                    const width = Math.abs(clientX - marqueeStartX);
+                    const height = Math.abs(clientY - marqueeStartY);
 
                     selectionBoxEl.style.left = `${left}px`;
                     selectionBoxEl.style.top = `${top}px`;
@@ -1582,15 +2041,35 @@
                         }
                     }
                 }
-            });
+            };
 
-            window.addEventListener('mouseup', () => {
+            window.addEventListener('mousemove', (e) => handleCanvasMove(e.clientX, e.clientY));
+            window.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1 && (isDrawing || isErasing)) {
+                    handleCanvasMove(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+
+            const handleCanvasUp = () => {
                 isPanning = false;
+                if (isDrawing) {
+                    isDrawing = false;
+                    currentStroke = null;
+                    saveToStorage();
+                }
+                if (isErasing) {
+                    isErasing = false;
+                    if (erasedAny) saveToStorage();
+                    erasedAny = false;
+                }
                 if (isMarqueeSelecting) {
                     isMarqueeSelecting = false;
                     selectionBoxEl.classList.add('hidden');
                 }
-            });
+            };
+
+            window.addEventListener('mouseup', handleCanvasUp);
+            window.addEventListener('touchend', handleCanvasUp);
 
             // 상단 툴바 액션
             mapTitleInput.addEventListener('change', (e) => {
@@ -1884,6 +2363,244 @@
                 renderNodes();
             });
 
+            // 노드 이미지 추가 및 크기 조절 팝오버 제어
+            const nodeImagePopover = document.getElementById('node-image-popover');
+            document.getElementById('tb-image').addEventListener('click', (e) => {
+                e.stopPropagation();
+                nodeImagePopover.classList.toggle('hidden');
+                nodeEdgePopover.classList.add('hidden');
+                updateNodeToolbar();
+            });
+            nodeImagePopover.addEventListener('click', (e) => e.stopPropagation());
+
+            // 이미지 적용 공통 헬퍼 (PC 파일 DataURL 또는 외부 URL)
+            const applyImageToSelected = (imgSrc) => {
+                if (state.selectedIds.length === 0 || !imgSrc) return;
+                pushHistory();
+                state.selectedIds.forEach(id => {
+                    if (state.nodes[id]) {
+                        state.nodes[id].imageUrl = imgSrc;
+                        if (!state.nodes[id].imageWidth) state.nodes[id].imageWidth = 160;
+                    }
+                });
+                saveToStorage();
+                render();
+                showToast('이미지가 추가되었습니다');
+            };
+
+            // PC 사진 파일 업로드 (자동 리사이즈 압축으로 저장 용량 최적화)
+            const processImageFileToDataUrl = (file, callback) => {
+                if (!file || !file.type.startsWith('image/')) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxDim = 640;
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+                            else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                        callback(canvas.toDataURL('image/webp', 0.85));
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            };
+
+            document.getElementById('input-node-image-file').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                processImageFileToDataUrl(file, (compressedDataUrl) => {
+                    applyImageToSelected(compressedDataUrl);
+                });
+                e.target.value = '';
+            });
+
+            // 윈도우 폴더(탐색기)에서 이미지 파일 드래그 앤 드롭 지원
+            const dropOverlay = document.getElementById('canvas-drop-overlay');
+            let dragEnterCounter = 0;
+
+            window.addEventListener('dragenter', (e) => {
+                if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+                    e.preventDefault();
+                    dragEnterCounter++;
+                    dropOverlay.classList.remove('hidden');
+                }
+            });
+
+            window.addEventListener('dragover', (e) => {
+                if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'copy';
+
+                    // 마우스 아래에 노드가 있으면 하이라이트 표시
+                    document.querySelectorAll('.mindmap-node.drop-target-hover').forEach(el => el.classList.remove('drop-target-hover'));
+                    const targetNodeEl = e.target.closest ? e.target.closest('.mindmap-node') : null;
+                    if (targetNodeEl) {
+                        targetNodeEl.classList.add('drop-target-hover');
+                    }
+                }
+            });
+
+            window.addEventListener('dragleave', (e) => {
+                if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+                    dragEnterCounter = Math.max(0, dragEnterCounter - 1);
+                    if (dragEnterCounter === 0) {
+                        dropOverlay.classList.add('hidden');
+                        document.querySelectorAll('.mindmap-node.drop-target-hover').forEach(el => el.classList.remove('drop-target-hover'));
+                    }
+                }
+            });
+
+            window.addEventListener('drop', (e) => {
+                if (!e.dataTransfer || !e.dataTransfer.files || e.dataTransfer.files.length === 0) return;
+                e.preventDefault();
+                dragEnterCounter = 0;
+                dropOverlay.classList.add('hidden');
+                document.querySelectorAll('.mindmap-node.drop-target-hover').forEach(el => el.classList.remove('drop-target-hover'));
+
+                const imageFiles = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+                if (imageFiles.length === 0) {
+                    showToast('이미지 파일(JPG, PNG, WEBP, GIF 등)만 드롭할 수 있습니다');
+                    return;
+                }
+
+                const targetNodeEl = e.target.closest ? e.target.closest('.mindmap-node') : null;
+                const [dropWorldX, dropWorldY] = screenToWorld(e.clientX, e.clientY);
+
+                if (targetNodeEl && state.nodes[targetNodeEl.dataset.id]) {
+                    // 1) 기존 노드 위에 드롭한 경우: 해당 노드에 이미지 바로 삽입
+                    const targetId = targetNodeEl.dataset.id;
+                    processImageFileToDataUrl(imageFiles[0], (dataUrl) => {
+                        pushHistory();
+                        state.nodes[targetId].imageUrl = dataUrl;
+                        if (!state.nodes[targetId].imageWidth) state.nodes[targetId].imageWidth = 180;
+                        state.selectedIds = [targetId];
+                        saveToStorage();
+                        render();
+                        showToast('노드에 이미지가 삽입되었습니다');
+                    });
+                } else {
+                    // 2) 빈 캔버스 위에 드롭한 경우: 드롭한 위치에 이미지가 담긴 새 노드 생성
+                    const parentId = getPrimarySelectedId() || Object.values(state.nodes).find(n => n.parentId === null)?.id || 'root';
+                    const parent = state.nodes[parentId];
+                    if (!parent) return;
+
+                    imageFiles.forEach((file, idx) => {
+                        processImageFileToDataUrl(file, (dataUrl) => {
+                            pushHistory();
+                            const newId = generateId();
+                            const cleanName = file.name.replace(/\.[^/.]+$/, '') || '이미지 메모';
+                            state.nodes[newId] = {
+                                id: newId,
+                                parentId: parent.id,
+                                text: cleanName,
+                                x: dropWorldX + idx * 40,
+                                y: dropWorldY + idx * 40,
+                                color: parent.color || 'blue',
+                                size: 'sm',
+                                shape: 'box',
+                                memo: '',
+                                imageUrl: dataUrl,
+                                imageWidth: 180
+                            };
+                            state.selectedIds = [newId];
+                            saveToStorage();
+                            render();
+                        });
+                    });
+                    showToast(`${imageFiles.length}개의 이미지 노드가 생성되었습니다`);
+                }
+            });
+
+            // 이미지 URL 적용
+            document.getElementById('btn-apply-image-url').addEventListener('click', () => {
+                const urlInput = document.getElementById('input-node-image-url');
+                const val = urlInput.value.trim();
+                if (!val) return;
+                applyImageToSelected(val);
+                urlInput.value = '';
+            });
+
+            // 이미지 크기 조절 슬라이더
+            const imgWidthSlider = document.getElementById('node-image-width-slider');
+            imgWidthSlider.addEventListener('input', (e) => {
+                if (state.selectedIds.length === 0) return;
+                const w = Number(e.target.value);
+                document.getElementById('node-image-width-val').textContent = `${w}px`;
+                state.selectedIds.forEach(id => {
+                    if (state.nodes[id] && state.nodes[id].imageUrl) {
+                        state.nodes[id].imageWidth = w;
+                        const wrap = nodesLayer.querySelector(`[data-id="${id}"] .node-image-wrapper`);
+                        if (wrap) wrap.style.width = `${w}px`;
+                    }
+                });
+                saveToStorage();
+            });
+            imgWidthSlider.addEventListener('change', () => pushHistory());
+
+            // 노드 이미지 삭제
+            document.getElementById('btn-remove-node-image').addEventListener('click', () => {
+                if (state.selectedIds.length === 0) return;
+                pushHistory();
+                state.selectedIds.forEach(id => {
+                    if (state.nodes[id]) {
+                        delete state.nodes[id].imageUrl;
+                        delete state.nodes[id].imageWidth;
+                    }
+                });
+                saveToStorage();
+                render();
+                showToast('이미지가 삭제되었습니다');
+            });
+
+            // 화이트보드 도구 전환 및 펜 스타일 이벤트
+            document.querySelectorAll('.canvas-tool-btn').forEach(btn => {
+                btn.addEventListener('click', () => setCanvasTool(btn.dataset.canvasTool));
+            });
+
+            document.querySelectorAll('.pen-color-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.penColor = btn.dataset.penColor;
+                    document.getElementById('pen-custom-color').value = state.penColor;
+                    document.querySelectorAll('.pen-color-btn').forEach(b => {
+                        const active = b.dataset.penColor === state.penColor;
+                        b.classList.toggle('ring-2', active);
+                        b.classList.toggle('ring-indigo-600', active);
+                    });
+                    if (state.canvasTool === 'eraser') setCanvasTool('pen');
+                });
+            });
+
+            document.getElementById('pen-custom-color').addEventListener('input', (e) => {
+                state.penColor = e.target.value;
+                if (state.canvasTool === 'eraser') setCanvasTool('pen');
+            });
+
+            document.getElementById('pen-width-slider').addEventListener('input', (e) => {
+                state.penWidth = Number(e.target.value);
+                document.getElementById('pen-width-val').textContent = `${state.penWidth}px`;
+            });
+
+            document.getElementById('btn-clear-drawings').addEventListener('click', () => {
+                if (!state.drawings || state.drawings.length === 0) return;
+                showConfirm('필기 전체 삭제', '화이트보드에 그린 모든 펜 그림을 지우시겠습니까?', () => {
+                    pushHistory();
+                    state.drawings = [];
+                    saveToStorage();
+                    renderDrawings();
+                    showToast('모든 필기가 삭제되었습니다');
+                });
+            });
+
+            document.getElementById('btn-exit-pen').addEventListener('click', () => setCanvasTool('select'));
+
             // 템플릿 드롭다운
             const templatesMenu = document.getElementById('templates-menu');
             document.getElementById('btn-templates').addEventListener('click', (e) => {
@@ -1922,6 +2639,7 @@
                 const dataStr = JSON.stringify({
                     title: state.title,
                     nodes: state.nodes,
+                    drawings: state.drawings,
                     edgeDefaults: state.edgeDefaults
                 }, null, 2);
                 const blob = new Blob([dataStr], { type: 'application/json' });
@@ -1945,6 +2663,7 @@
                             pushHistory();
                             state.title = parsed.title || '불러온 마인드맵';
                             state.nodes = parsed.nodes;
+                            state.drawings = Array.isArray(parsed.drawings) ? parsed.drawings : [];
                             state.edgeDefaults = parsed.edgeDefaults || { color: 'auto', width: 2.5, type: 'bezier' };
                             state.selectedIds = [];
                             mapTitleInput.value = state.title;
@@ -2048,6 +2767,7 @@
                 fileDropdown.classList.add('hidden');
                 globalEdgeMenu.classList.add('hidden');
                 nodeEdgePopover.classList.add('hidden');
+                nodeImagePopover.classList.add('hidden');
             });
 
             // 단축키 안내 모달
@@ -2079,6 +2799,14 @@
                     e.preventDefault();
                     redo();
                     return;
+                }
+
+                // 도구 단축키 (V: 선택, P: 펜, E: 지우개)
+                if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+                    const k = e.key.toLowerCase();
+                    if (k === 'v') { setCanvasTool('select'); return; }
+                    if (k === 'p') { setCanvasTool('pen'); return; }
+                    if (k === 'e') { setCanvasTool('eraser'); return; }
                 }
 
                 if (state.selectedIds.length === 0) return;
@@ -2140,11 +2868,144 @@
             document.getElementById('confirm-cancel').addEventListener('click', cleanup);
         }
 
+        // 모든 플로팅 도구 창 자유 이동(드래그) 및 위치 저장/초기화 설정
+        function setupDraggablePanels() {
+            let savedPositions = {};
+            try {
+                savedPositions = JSON.parse(localStorage.getItem(PANEL_POS_STORAGE_KEY) || '{}');
+            } catch (e) {
+                savedPositions = {};
+            }
+
+            const savePanelPositions = () => {
+                try {
+                    localStorage.setItem(PANEL_POS_STORAGE_KEY, JSON.stringify(savedPositions));
+                } catch (e) {}
+            };
+
+            const applyPanelPosition = (panel, pos) => {
+                if (!pos) return;
+                const maxLeft = Math.max(8, window.innerWidth - Math.min(panel.offsetWidth || 200, window.innerWidth - 16) - 8);
+                const maxTop = Math.max(8, window.innerHeight - Math.min(panel.offsetHeight || 60, window.innerHeight - 16) - 8);
+                const clampedLeft = Math.min(Math.max(8, pos.left), maxLeft);
+                const clampedTop = Math.min(Math.max(8, pos.top), maxTop);
+
+                panel.style.position = 'fixed';
+                panel.style.left = `${clampedLeft}px`;
+                panel.style.top = `${clampedTop}px`;
+                panel.style.right = 'auto';
+                panel.style.bottom = 'auto';
+                panel.style.transform = 'none';
+            };
+
+            const resetPanelPosition = (panel, panelId) => {
+                panel.style.position = '';
+                panel.style.left = '';
+                panel.style.top = '';
+                panel.style.right = '';
+                panel.style.bottom = '';
+                panel.style.transform = '';
+                delete savedPositions[panelId];
+                savePanelPositions();
+                showToast('도구 창 위치가 기본값으로 복원되었습니다');
+            };
+
+            document.querySelectorAll('[data-panel-id]').forEach(panel => {
+                const panelId = panel.dataset.panelId;
+                const handle = panel.querySelector('.panel-drag-handle');
+                if (!handle) return;
+
+                // 저장된 위치 복원
+                if (savedPositions[panelId]) {
+                    applyPanelPosition(panel, savedPositions[panelId]);
+                }
+
+                // 더블클릭 시 기본 위치로 초기화
+                handle.addEventListener('dblclick', (e) => {
+                    e.stopPropagation();
+                    resetPanelPosition(panel, panelId);
+                });
+
+                let isDraggingPanel = false;
+                let offsetX = 0;
+                let offsetY = 0;
+
+                const startDrag = (clientX, clientY) => {
+                    const rect = panel.getBoundingClientRect();
+                    isDraggingPanel = true;
+                    offsetX = clientX - rect.left;
+                    offsetY = clientY - rect.top;
+
+                    panel.style.position = 'fixed';
+                    panel.style.left = `${rect.left}px`;
+                    panel.style.top = `${rect.top}px`;
+                    panel.style.right = 'auto';
+                    panel.style.bottom = 'auto';
+                    panel.style.transform = 'none';
+                    panel.classList.add('floating-panel-dragging');
+                };
+
+                const moveDrag = (clientX, clientY) => {
+                    if (!isDraggingPanel) return;
+                    const rect = panel.getBoundingClientRect();
+                    const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+                    const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+                    const nextLeft = Math.min(Math.max(8, clientX - offsetX), maxLeft);
+                    const nextTop = Math.min(Math.max(8, clientY - offsetY), maxTop);
+
+                    panel.style.left = `${nextLeft}px`;
+                    panel.style.top = `${nextTop}px`;
+                    savedPositions[panelId] = { left: nextLeft, top: nextTop };
+                };
+
+                const endDrag = () => {
+                    if (!isDraggingPanel) return;
+                    isDraggingPanel = false;
+                    panel.classList.remove('floating-panel-dragging');
+                    savePanelPositions();
+                };
+
+                handle.addEventListener('mousedown', (e) => {
+                    if (e.button !== 0) return;
+                    e.stopPropagation();
+                    e.preventDefault();
+                    startDrag(e.clientX, e.clientY);
+                });
+
+                handle.addEventListener('touchstart', (e) => {
+                    if (e.touches.length !== 1) return;
+                    e.stopPropagation();
+                    startDrag(e.touches[0].clientX, e.touches[0].clientY);
+                }, { passive: true });
+
+                window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+                window.addEventListener('touchmove', (e) => {
+                    if (isDraggingPanel && e.touches.length === 1) {
+                        moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                }, { passive: true });
+
+                window.addEventListener('mouseup', endDrag);
+                window.addEventListener('touchend', endDrag);
+            });
+
+            // 창 크기 변경 시 화면 밖으로 나가지 않도록 보정
+            window.addEventListener('resize', () => {
+                document.querySelectorAll('[data-panel-id]').forEach(panel => {
+                    const panelId = panel.dataset.panelId;
+                    if (savedPositions[panelId] && !panel.classList.contains('hidden')) {
+                        applyPanelPosition(panel, savedPositions[panelId]);
+                    }
+                });
+            });
+        }
+
         // 애플리케이션 초기화
         function init() {
             if (window.lucide) {
                 lucide.createIcons();
             }
+            setupDraggablePanels();
             bindEvents();
             loadFromStorage();
             render();
