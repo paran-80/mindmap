@@ -57,6 +57,43 @@
             pointer-events: none;
         }
 
+        /* 클릭 및 상호작용 가능한 개별 가지(연결선) 히트 영역 */
+        .edge-hit-area {
+            pointer-events: stroke;
+            cursor: pointer;
+        }
+        .edge-hit-area:hover + .edge-visible-path {
+            filter: drop-shadow(0 0 4px rgba(79, 70, 229, 0.55));
+        }
+        .edge-endpoint-handle {
+            pointer-events: all;
+            cursor: grab;
+            transition: r 0.12s ease;
+        }
+        .edge-endpoint-handle:hover {
+            r: 9;
+        }
+        .edge-endpoint-handle:active {
+            cursor: grabbing;
+        }
+
+        /* 노드에서 다른 노드로 새 가지를 끌어 연결하는 포트 버튼 */
+        .connect-port-btn {
+            opacity: 0;
+            transform: scale(0.8);
+            transition: all 0.15s ease;
+        }
+        .mindmap-node:hover .connect-port-btn,
+        .mindmap-node.selected .connect-port-btn {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .mindmap-node.connect-target-hover {
+            outline: 3px solid #10b981 !important;
+            outline-offset: 4px;
+            box-shadow: 0 0 0 6px rgba(16, 185, 129, 0.18) !important;
+        }
+
         /* 화이트보드 자유 드로잉 SVG 레이어 */
         #drawings-layer {
             position: absolute;
@@ -482,8 +519,23 @@
             <button id="tb-add-sibling" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 text-xs font-medium flex items-center gap-1 transition-colors" title="형제 노드 추가 (Enter)">
                 <i data-lucide="git-commit-vertical" class="w-3.5 h-3.5"></i> 형제 추가
             </button>
+            <button id="tb-connect-branch" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold flex items-center gap-1 transition-colors" title="다른 노드를 클릭해 새 가지(연결선) 추가">
+                <i data-lucide="cable" class="w-3.5 h-3.5"></i> 가지 연결
+            </button>
             <button id="tb-edit-text" class="p-1.5 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors" title="텍스트 편집 (더블클릭)">
                 <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+        </div>
+
+        <!-- 노드 복사 / 붙여넣기 버튼 (단일 및 다중 선택 모두 지원) -->
+        <div class="flex items-center gap-1">
+            <button id="tb-copy-node" class="px-2 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 text-xs font-medium flex items-center gap-1 transition-colors" title="선택한 노드 복사 - 스타일·글꼴·크기·색상 포함 (Ctrl+C)">
+                <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-500"></i>
+                <span>복사</span>
+            </button>
+            <button id="tb-paste-node" class="hidden px-2 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold flex items-center gap-1 transition-colors" title="가지 없이 독립 노드로 붙여넣기 (Ctrl+V)">
+                <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+                <span>노드만 붙여넣기</span>
             </button>
         </div>
 
@@ -712,6 +764,24 @@
         </button>
     </div>
 
+    <!-- 선택된 가지(연결선) 전용 플로팅 툴바 (가지를 직접 클릭했을 때 표시) -->
+    <div id="edge-toolbar" data-panel-id="edgeToolbar" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-35 glass-panel rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-center gap-2.5 shadow-xl max-w-[95vw]">
+        <div class="panel-drag-handle" title="드래그하여 창 이동">
+            <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+        </div>
+        <span class="text-xs font-bold text-indigo-600 flex items-center gap-1.5">
+            <i data-lucide="git-branch" class="w-4 h-4"></i> 가지(연결선) 편집
+        </span>
+        <span class="text-[11px] text-slate-500 hidden sm:inline">시작(초록점)·끝(파란점)을 드래그해 연결 노드를 바꿀 수 있습니다</span>
+        <div class="w-px h-5 bg-slate-200"></div>
+        <button id="btn-swap-edge-direction" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 text-xs font-medium flex items-center gap-1 transition-colors" title="가지의 시작 노드와 끝 노드 방향 뒤집기">
+            <i data-lucide="arrow-left-right" class="w-3.5 h-3.5 text-indigo-500"></i> 시작↔끝 반전
+        </button>
+        <button id="btn-delete-selected-edge" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold flex items-center gap-1 transition-colors" title="선택한 가지 연결 해제 (Delete)">
+            <i data-lucide="scissors" class="w-3.5 h-3.5"></i> 가지 끊기
+        </button>
+    </div>
+
     <!-- 화이트보드 펜/지우개 전용 플로팅 툴바 (펜 또는 지우개 모드일 때 표시) -->
     <div id="pen-toolbar" data-panel-id="penToolbar" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2.5 shadow-xl max-w-[95vw]">
         <div class="panel-drag-handle" title="드래그하여 필기 창 이동 (더블클릭 시 중앙 복귀)">
@@ -853,8 +923,11 @@
                     <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">Delete / Backspace</kbd>
                 </div>
                 <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
-                    <span class="text-slate-600">이미지 / 텍스트 붙여넣기</span>
-                    <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">Ctrl + V</kbd>
+                    <span class="text-slate-600">노드 복사 / 스타일 그대로 붙여넣기</span>
+                    <div class="flex gap-1">
+                        <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">Ctrl + C</kbd>
+                        <kbd class="px-2 py-1 bg-slate-100 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">Ctrl + V</kbd>
+                    </div>
                 </div>
                 <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
                     <span class="text-slate-600">실행 취소 / 다시 실행</span>
@@ -961,10 +1034,12 @@
         const MAX_HISTORY = 40;
         let historyStack = [];
         let redoStack = [];
+        let internalCopiedNodes = null; // 내부 노드 복사 버퍼 (글꼴, 크기, 색상, 도형, 이미지, 메모 등 전체 속성 보존)
 
         let state = {
             title: '신규 서비스 런칭 기획',
             nodes: {},
+            extraEdges: [], // 자유 추가 연결선 [{ id, fromId, toId, color, width }]
             drawings: [], // 화이트보드 자유 펜 스트로크 배열 [{ id, points: [[x,y],...], color, width }]
             edgeDefaults: {
                 color: 'auto', // 'auto' 또는 hex 색상 코드
@@ -975,6 +1050,8 @@
             penColor: '#1e293b',
             penWidth: 3.5,
             selectedIds: [], // 다중 선택 지원 배열
+            selectedEdge: null, // 선택된 가지 { kind: 'parent'|'extra', id, fromId, toId }
+            connectingFromId: null, // 가지 연결 모드일 때 시작 노드 ID
             editingId: null,
             pan: { x: window.innerWidth / 2 - 180, y: window.innerHeight / 2 },
             zoom: 1
@@ -999,6 +1076,61 @@
             return state.selectedIds.length > 0 ? state.selectedIds[state.selectedIds.length - 1] : null;
         }
 
+        // 고유 ID 생성 헬퍼
+        function generateId() {
+            return 'n_' + Math.random().toString(36).substring(2, 9) + Date.now().toString(36).slice(-3);
+        }
+
+        // 실행 취소 / 다시 실행 버튼 상태 동기화
+        function updateHistoryButtons() {
+            const undoBtn = document.getElementById('btn-undo');
+            const redoBtn = document.getElementById('btn-redo');
+            if (undoBtn) undoBtn.disabled = historyStack.length === 0;
+            if (redoBtn) redoBtn.disabled = redoStack.length === 0;
+        }
+
+        // 선택된 노드(들)의 모든 스타일·글꼴·크기·색상·도형·이미지·메모 복사
+        function copySelectedNodes() {
+            if (!state.selectedIds || state.selectedIds.length === 0) return false;
+            const selectedSet = new Set(state.selectedIds);
+            const copied = [];
+
+            state.selectedIds.forEach(id => {
+                const n = state.nodes[id];
+                if (!n) return;
+                copied.push({
+                    originalId: n.id,
+                    originalParentId: (n.parentId && selectedSet.has(n.parentId)) ? n.parentId : null,
+                    text: n.text || '',
+                    x: n.x,
+                    y: n.y,
+                    color: n.color || 'indigo',
+                    size: n.size || 'sm',
+                    fontFamily: n.fontFamily || null,
+                    fontSize: n.fontSize || null,
+                    shape: n.shape || 'box',
+                    widthMode: n.widthMode || 'auto',
+                    customWidth: n.customWidth || null,
+                    edgeColor: n.edgeColor || null,
+                    edgeWidth: n.edgeWidth || null,
+                    memo: n.memo || '',
+                    imageUrl: n.imageUrl || null,
+                    imageWidth: n.imageWidth || null
+                });
+            });
+
+            if (copied.length === 0) return false;
+            internalCopiedNodes = copied;
+
+            const pasteBtn = document.getElementById('tb-paste-node');
+            if (pasteBtn) pasteBtn.classList.remove('hidden');
+
+            showToast(copied.length > 1
+                ? `${copied.length}개 노드가 스타일과 함께 복사되었습니다 (Ctrl+V로 독립 붙여넣기)`
+                : '노드가 스타일과 함께 복사되었습니다 (Ctrl+V로 독립 붙여넣기)');
+            return true;
+        }
+
         // 로컬 스토리지에서 불러오기
         function loadFromStorage() {
             try {
@@ -1008,6 +1140,7 @@
                     if (parsed && parsed.nodes && Object.keys(parsed.nodes).length > 0) {
                         state.title = parsed.title || '나의 마인드맵';
                         state.nodes = parsed.nodes;
+                        state.extraEdges = Array.isArray(parsed.extraEdges) ? parsed.extraEdges : [];
                         state.drawings = Array.isArray(parsed.drawings) ? parsed.drawings : [];
                         if (parsed.edgeDefaults) {
                             state.edgeDefaults = { ...state.edgeDefaults, ...parsed.edgeDefaults };
@@ -1029,6 +1162,7 @@
                 const payload = {
                     title: state.title,
                     nodes: state.nodes,
+                    extraEdges: state.extraEdges,
                     drawings: state.drawings,
                     edgeDefaults: state.edgeDefaults,
                     updatedAt: Date.now()
@@ -1045,6 +1179,7 @@
             const snapshot = JSON.stringify({
                 title: state.title,
                 nodes: state.nodes,
+                extraEdges: state.extraEdges,
                 drawings: state.drawings,
                 edgeDefaults: state.edgeDefaults
             });
@@ -1057,15 +1192,17 @@
 
         function undo() {
             if (historyStack.length === 0) return;
-            const current = JSON.stringify({ title: state.title, nodes: state.nodes, drawings: state.drawings, edgeDefaults: state.edgeDefaults });
+            const current = JSON.stringify({ title: state.title, nodes: state.nodes, extraEdges: state.extraEdges, drawings: state.drawings, edgeDefaults: state.edgeDefaults });
             redoStack.push(current);
             const prev = JSON.parse(historyStack.pop());
             state.title = prev.title;
             state.nodes = prev.nodes;
+            state.extraEdges = prev.extraEdges || [];
             state.drawings = prev.drawings || [];
             if (prev.edgeDefaults) state.edgeDefaults = prev.edgeDefaults;
             mapTitleInput.value = state.title;
             state.selectedIds = state.selectedIds.filter(id => Boolean(state.nodes[id]));
+            state.selectedEdge = null;
             updateHistoryButtons();
             saveToStorage();
             render();
@@ -1074,28 +1211,89 @@
 
         function redo() {
             if (redoStack.length === 0) return;
-            const current = JSON.stringify({ title: state.title, nodes: state.nodes, drawings: state.drawings, edgeDefaults: state.edgeDefaults });
+            const current = JSON.stringify({ title: state.title, nodes: state.nodes, extraEdges: state.extraEdges, drawings: state.drawings, edgeDefaults: state.edgeDefaults });
             historyStack.push(current);
             const next = JSON.parse(redoStack.pop());
             state.title = next.title;
             state.nodes = next.nodes;
+            state.extraEdges = next.extraEdges || [];
             state.drawings = next.drawings || [];
             if (next.edgeDefaults) state.edgeDefaults = next.edgeDefaults;
             mapTitleInput.value = state.title;
+            state.selectedEdge = null;
             updateHistoryButtons();
             saveToStorage();
             render();
             showToast('다시 실행되었습니다');
         }
+        // 복사해 둔 노드들을 가지 없이 독립된 노드(들)로 붙여넣기 (글꼴·크기·색상·도형·이미지·메모 그대로 유지)
+        function pasteCopiedNodes() {
+            if (!internalCopiedNodes || internalCopiedNodes.length === 0) return false;
 
-        function updateHistoryButtons() {
-            document.getElementById('btn-undo').disabled = historyStack.length === 0;
-            document.getElementById('btn-redo').disabled = redoStack.length === 0;
-        }
+            pushHistory();
 
-        // 고유 ID 생성
-        function generateId() {
-            return 'node_' + Math.random().toString(36).substring(2, 9);
+            const idMap = {};
+            internalCopiedNodes.forEach(item => {
+                idMap[item.originalId] = generateId();
+            });
+
+            // 복사된 노드 그룹의 기준 좌표 계산
+            const topLevelItems = internalCopiedNodes.filter(item => !item.originalParentId);
+            const anchorItem = topLevelItems[0] || internalCopiedNodes[0];
+
+            // 현재 선택된 노드가 있으면 그 근처 우측 하단에, 없으면 원래 위치에서 살짝 비켜선 위치에 독립 배치
+            const refNode = getPrimarySelectedId() ? state.nodes[getPrimarySelectedId()] : null;
+            const targetBaseX = refNode ? (refNode.x + 220) : (anchorItem.x + 60);
+            const targetBaseY = refNode ? (refNode.y + 60) : (anchorItem.y + 60);
+
+            const newlyCreatedIds = [];
+
+            internalCopiedNodes.forEach(item => {
+                const newId = idMap[item.originalId];
+                // 함께 복사된 그룹 내부의 부모-자식 연결만 유지하고, 외부 노드와는 가지를 잇지 않음(parentId: null)
+                const mappedParentId = (item.originalParentId && idMap[item.originalParentId])
+                    ? idMap[item.originalParentId]
+                    : null;
+
+                const relX = item.x - anchorItem.x;
+                const relY = item.y - anchorItem.y;
+
+                const clonedNode = {
+                    id: newId,
+                    parentId: mappedParentId,
+                    isDetached: mappedParentId === null, // 중심 루트 스타일과 구분되는 독립 노드 플래그
+                    text: item.text,
+                    x: targetBaseX + relX,
+                    y: targetBaseY + relY,
+                    color: item.color,
+                    size: item.size,
+                    fontFamily: item.fontFamily,
+                    fontSize: item.fontSize,
+                    shape: item.shape,
+                    widthMode: item.widthMode,
+                    customWidth: item.customWidth,
+                    edgeColor: item.edgeColor,
+                    edgeWidth: item.edgeWidth,
+                    memo: item.memo
+                };
+
+                if (item.imageUrl) {
+                    clonedNode.imageUrl = item.imageUrl;
+                    clonedNode.imageWidth = item.imageWidth || 180;
+                }
+
+                state.nodes[newId] = clonedNode;
+                newlyCreatedIds.push(newId);
+            });
+
+            state.selectedIds = newlyCreatedIds;
+            state.selectedEdge = null;
+            saveToStorage();
+            render();
+            showToast(newlyCreatedIds.length > 1
+                ? `${newlyCreatedIds.length}개 독립 노드를 붙여넣었습니다`
+                : '가지 없이 노드만 붙여넣었습니다');
+            return true;
         }
 
         // 자식 노드 목록 가져오기
@@ -1201,7 +1399,7 @@
         // 단일 또는 다중 선택된 노드 및 하위 서브트리 삭제
         function deleteNodes(targetIds) {
             const ids = (Array.isArray(targetIds) ? targetIds : [targetIds])
-                .filter(id => state.nodes[id] && state.nodes[id].parentId !== null);
+                .filter(id => state.nodes[id] && (state.nodes[id].parentId !== null || state.nodes[id].isDetached));
 
             if (ids.length === 0) {
                 showToast('중심 주제는 삭제할 수 없습니다');
@@ -1211,10 +1409,11 @@
             pushHistory();
             const firstParentId = state.nodes[ids[0]]?.parentId || 'root';
 
-            // 재귀적으로 자식 삭제
+            // 재귀적으로 자식 삭제 및 관련 추가 가지 정리
             function removeRecursive(id) {
                 if (!state.nodes[id]) return;
                 getChildren(id).forEach(child => removeRecursive(child.id));
+                state.extraEdges = (state.extraEdges || []).filter(e => e.fromId !== id && e.toId !== id);
                 delete state.nodes[id];
             }
             ids.forEach(id => removeRecursive(id));
@@ -1227,9 +1426,85 @@
             showToast(ids.length > 1 ? `${ids.length}개 노드 그룹이 삭제되었습니다` : '노드가 삭제되었습니다');
         }
 
+        // 두 노드 사이에 가지(연결선) 추가 헬퍼
+        function createBranchBetween(fromId, toId) {
+            if (!fromId || !toId || fromId === toId) return false;
+            const fromNode = state.nodes[fromId];
+            const toNode = state.nodes[toId];
+            if (!fromNode || !toNode) return false;
+
+            // 이미 동일한 방향이나 반대 방향 연결이 존재하는지 확인
+            if (toNode.parentId === fromId || fromNode.parentId === toId) {
+                showToast('이미 연결된 노드입니다');
+                return false;
+            }
+            const dupExtra = (state.extraEdges || []).some(
+                e => (e.fromId === fromId && e.toId === toId) || (e.fromId === toId && e.toId === fromId)
+            );
+            if (dupExtra) {
+                showToast('이미 가지가 연결되어 있습니다');
+                return false;
+            }
+
+            pushHistory();
+
+            // 순환 참조가 생기지 않고 도착 노드에 아직 부모가 없다면 기본 트리 부모로 연결
+            const isAncestor = (ancestorId, targetId) => {
+                let cur = state.nodes[targetId];
+                const visited = new Set();
+                while (cur && cur.parentId && !visited.has(cur.id)) {
+                    if (cur.parentId === ancestorId) return true;
+                    visited.add(cur.id);
+                    cur = state.nodes[cur.parentId];
+                }
+                return false;
+            };
+
+            if (toNode.parentId === null && toNode.isDetached && !isAncestor(toId, fromId)) {
+                toNode.parentId = fromId;
+                toNode.isDetached = false;
+            } else {
+                state.extraEdges = state.extraEdges || [];
+                state.extraEdges.push({
+                    id: 'edge_' + Math.random().toString(36).substring(2, 9),
+                    fromId,
+                    toId,
+                    color: null,
+                    width: null
+                });
+            }
+
+            saveToStorage();
+            render();
+            showToast('새 가지가 연결되었습니다');
+            return true;
+        }
+
+        // 선택된 가지 삭제(연결 끊기)
+        function deleteSelectedEdge() {
+            const edge = state.selectedEdge;
+            if (!edge) return;
+            pushHistory();
+
+            if (edge.kind === 'parent') {
+                const childNode = state.nodes[edge.toId];
+                if (childNode) {
+                    childNode.parentId = null;
+                    childNode.isDetached = true;
+                }
+            } else if (edge.kind === 'extra') {
+                state.extraEdges = (state.extraEdges || []).filter(e => e.id !== edge.id);
+            }
+
+            state.selectedEdge = null;
+            saveToStorage();
+            render();
+            showToast('가지 연결이 해제되었습니다');
+        }
+
         // 트리 자동 정렬 알고리즘 (수평 우측 확장형 깔끔한 트리 레이아웃)
         function autoLayout(animate = true) {
-            const root = Object.values(state.nodes).find(n => n.parentId === null);
+            const root = Object.values(state.nodes).find(n => n.parentId === null && !n.isDetached);
             if (!root) return;
 
             pushHistory();
@@ -1401,47 +1676,229 @@
             zoomLevelText.textContent = `${Math.round(state.zoom * 100)}%`;
         }
 
-        // 연결선(SVG Cubic Bezier 또는 직선) 렌더링
+        // 두 좌표 사이의 곡선/직선 SVG Path 문자열 계산 헬퍼
+        function buildEdgePathD(x1, y1, x2, y2, edgeType) {
+            if (edgeType === 'straight') {
+                return `M ${x1} ${y1} L ${x2} ${y2}`;
+            }
+            const dx = Math.abs(x2 - x1) * 0.5;
+            const cp1x = x1 + (x2 >= x1 ? dx : -dx);
+            const cp1y = y1;
+            const cp2x = x2 - (x2 >= x1 ? dx : -dx);
+            const cp2y = y2;
+            return `M ${x1} ${y1} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${x2} ${y2}`;
+        }
+
+        // 연결선(SVG Cubic Bezier 또는 직선) 렌더링 및 개별 가지 선택/끝점 조절 핸들 표시
         function renderEdges() {
             let pathsHtml = '';
             const edgeType = state.edgeDefaults.type || 'bezier';
+            const allEdges = [];
 
+            // 1. 기본 부모-자식 트리 가지 수집
             Object.values(state.nodes).forEach(node => {
                 if (!node.parentId || !state.nodes[node.parentId]) return;
-                const parent = state.nodes[node.parentId];
                 const { color, width } = getResolvedEdgeStyle(node);
+                allEdges.push({
+                    kind: 'parent',
+                    id: `parent_${node.id}`,
+                    fromId: node.parentId,
+                    toId: node.id,
+                    color,
+                    width
+                });
+            });
 
-                const x1 = parent.x;
-                const y1 = parent.y;
-                const x2 = node.x;
-                const y2 = node.y;
+            // 2. 자유 추가 연결선(extraEdges) 수집
+            (state.extraEdges || []).forEach(ex => {
+                if (!state.nodes[ex.fromId] || !state.nodes[ex.toId]) return;
+                const toNode = state.nodes[ex.toId];
+                const fallback = getResolvedEdgeStyle(toNode);
+                allEdges.push({
+                    kind: 'extra',
+                    id: ex.id,
+                    fromId: ex.fromId,
+                    toId: ex.toId,
+                    color: ex.color || fallback.color,
+                    width: ex.width || fallback.width
+                });
+            });
 
-                let pathD = '';
-                if (edgeType === 'straight') {
-                    pathD = `M ${x1} ${y1} L ${x2} ${y2}`;
-                } else {
-                    // 부드러운 수평 S자 베지어 곡선 제어점
-                    const dx = Math.abs(x2 - x1) * 0.5;
-                    const cp1x = x1 + (x2 >= x1 ? dx : -dx);
-                    const cp1y = y1;
-                    const cp2x = x2 - (x2 >= x1 ? dx : -dx);
-                    const cp2y = y2;
-                    pathD = `M ${x1} ${y1} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${x2} ${y2}`;
+            allEdges.forEach(edge => {
+                const fromNode = state.nodes[edge.fromId];
+                const toNode = state.nodes[edge.toId];
+                const x1 = fromNode.x;
+                const y1 = fromNode.y;
+                const x2 = toNode.x;
+                const y2 = toNode.y;
+                const pathD = buildEdgePathD(x1, y1, x2, y2, edgeType);
+
+                const isEdgeSelected = state.selectedEdge &&
+                    state.selectedEdge.kind === edge.kind &&
+                    state.selectedEdge.id === edge.id;
+                const isNodeBranch = (state.selectedIds.includes(edge.toId) || state.selectedIds.includes(edge.fromId));
+                const finalWidth = isEdgeSelected ? edge.width + 1.8 : (isNodeBranch ? edge.width + 0.8 : edge.width);
+
+                // 클릭하기 쉽도록 투명한 넓은 히트 영역 + 실제 보이는 선 렌더링
+                pathsHtml += `
+                    <g data-edge-kind="${edge.kind}" data-edge-id="${edge.id}" data-from-id="${edge.fromId}" data-to-id="${edge.toId}">
+                        <path class="edge-hit-area" d="${pathD}" fill="none" stroke="transparent" stroke-width="${Math.max(16, finalWidth + 12)}" stroke-linecap="round" />
+                        <path class="edge-visible-path" d="${pathD}"
+                              fill="none"
+                              stroke="${isEdgeSelected ? '#4f46e5' : edge.color}"
+                              stroke-width="${finalWidth}"
+                              stroke-linecap="round"
+                              opacity="${isEdgeSelected || isNodeBranch ? '1' : '0.82'}" />
+                `;
+
+                // 선택된 가지일 경우 시작점(초록)과 끝점(파랑) 드래그 조절 핸들 표시
+                if (isEdgeSelected) {
+                    pathsHtml += `
+                        <circle class="edge-endpoint-handle" data-endpoint="from" cx="${x1}" cy="${y1}" r="7" fill="#10b981" stroke="#ffffff" stroke-width="2.5">
+                            <title>드래그하여 가지의 시작 노드 변경</title>
+                        </circle>
+                        <circle class="edge-endpoint-handle" data-endpoint="to" cx="${x2}" cy="${y2}" r="7" fill="#3b82f6" stroke="#ffffff" stroke-width="2.5">
+                            <title>드래그하여 가지의 끝 노드 변경</title>
+                        </circle>
+                    `;
                 }
 
-                const isSelectedBranch = (state.selectedIds.includes(node.id) || state.selectedIds.includes(parent.id));
-                const finalWidth = isSelectedBranch ? width + 0.8 : width;
-
-                pathsHtml += `
-                    <path d="${pathD}"
-                          fill="none"
-                          stroke="${color}"
-                          stroke-width="${finalWidth}"
-                          stroke-linecap="round"
-                          opacity="${isSelectedBranch ? '1' : '0.82'}" />
-                `;
+                pathsHtml += `</g>`;
             });
+
             edgesLayer.innerHTML = pathsHtml;
+            bindEdgeInteractions();
+        }
+
+        // SVG 가지 클릭 선택 및 시작점/끝점 드래그 재연결 이벤트 바인딩
+        function bindEdgeInteractions() {
+            edgesLayer.querySelectorAll('g[data-edge-id]').forEach(group => {
+                const kind = group.dataset.edgeKind;
+                const id = group.dataset.edgeId;
+                const fromId = group.dataset.fromId;
+                const toId = group.dataset.toId;
+
+                const hitPath = group.querySelector('.edge-hit-area');
+                if (hitPath) {
+                    hitPath.addEventListener('mousedown', (e) => {
+                        if (e.button !== 0 || state.canvasTool !== 'select') return;
+                        e.stopPropagation();
+                        state.selectedIds = [];
+                        state.selectedEdge = { kind, id, fromId, toId };
+                        render();
+                    });
+                }
+
+                group.querySelectorAll('.edge-endpoint-handle').forEach(handle => {
+                    const endpoint = handle.dataset.endpoint; // 'from' | 'to'
+                    handle.addEventListener('mousedown', (e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+
+                        const fixedNodeId = endpoint === 'from' ? toId : fromId;
+                        const fixedNode = state.nodes[fixedNodeId];
+                        if (!fixedNode) return;
+
+                        // 임시 미리보기 선 생성
+                        const tempLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                        tempLine.setAttribute('fill', 'none');
+                        tempLine.setAttribute('stroke', '#10b981');
+                        tempLine.setAttribute('stroke-width', '3');
+                        tempLine.setAttribute('stroke-dasharray', '6 4');
+                        edgesLayer.appendChild(tempLine);
+
+                        let hoveredTargetId = null;
+
+                        const onMove = (ev) => {
+                            const [wx, wy] = screenToWorld(ev.clientX, ev.clientY);
+                            const d = endpoint === 'from'
+                                ? buildEdgePathD(wx, wy, fixedNode.x, fixedNode.y, state.edgeDefaults.type)
+                                : buildEdgePathD(fixedNode.x, fixedNode.y, wx, wy, state.edgeDefaults.type);
+                            tempLine.setAttribute('d', d);
+
+                            document.querySelectorAll('.mindmap-node.connect-target-hover').forEach(el => el.classList.remove('connect-target-hover'));
+                            const elUnder = document.elementFromPoint(ev.clientX, ev.clientY);
+                            const nodeEl = elUnder && elUnder.closest ? elUnder.closest('.mindmap-node') : null;
+                            if (nodeEl && nodeEl.dataset.id !== fixedNodeId) {
+                                hoveredTargetId = nodeEl.dataset.id;
+                                nodeEl.classList.add('connect-target-hover');
+                            } else {
+                                hoveredTargetId = null;
+                            }
+                        };
+
+                        const onUp = () => {
+                            window.removeEventListener('mousemove', onMove);
+                            window.removeEventListener('mouseup', onUp);
+                            tempLine.remove();
+                            document.querySelectorAll('.mindmap-node.connect-target-hover').forEach(el => el.classList.remove('connect-target-hover'));
+
+                            if (!hoveredTargetId || hoveredTargetId === fixedNodeId) return;
+
+                            const nextFromId = endpoint === 'from' ? hoveredTargetId : fromId;
+                            const nextToId = endpoint === 'to' ? hoveredTargetId : toId;
+                            if (nextFromId === fromId && nextToId === toId) return;
+
+                            // 순환 참조 방지 헬퍼
+                            const isAncestor = (ancestorId, targetId) => {
+                                let cur = state.nodes[targetId];
+                                const visited = new Set();
+                                while (cur && cur.parentId && !visited.has(cur.id)) {
+                                    if (cur.parentId === ancestorId) return true;
+                                    visited.add(cur.id);
+                                    cur = state.nodes[cur.parentId];
+                                }
+                                return false;
+                            };
+
+                            pushHistory();
+                            if (kind === 'parent') {
+                                const oldChild = state.nodes[toId];
+                                const newChild = state.nodes[nextToId];
+                                if (nextToId === toId) {
+                                    // 시작점만 새 부모 노드로 변경
+                                    if (!isAncestor(toId, nextFromId)) {
+                                        oldChild.parentId = nextFromId;
+                                        oldChild.isDetached = false;
+                                        state.selectedEdge = { kind: 'parent', id: `parent_${toId}`, fromId: nextFromId, toId };
+                                    } else {
+                                        showToast('하위 노드를 부모로 연결할 수 없습니다');
+                                    }
+                                } else {
+                                    // 끝점이 다른 노드로 이동
+                                    if (oldChild) {
+                                        oldChild.parentId = null;
+                                        oldChild.isDetached = true;
+                                    }
+                                    if (newChild && newChild.parentId === null && !isAncestor(nextToId, nextFromId)) {
+                                        newChild.parentId = nextFromId;
+                                        newChild.isDetached = false;
+                                        state.selectedEdge = { kind: 'parent', id: `parent_${nextToId}`, fromId: nextFromId, toId: nextToId };
+                                    } else {
+                                        const newExtraId = 'edge_' + Math.random().toString(36).substring(2, 9);
+                                        state.extraEdges.push({ id: newExtraId, fromId: nextFromId, toId: nextToId, color: null, width: null });
+                                        state.selectedEdge = { kind: 'extra', id: newExtraId, fromId: nextFromId, toId: nextToId };
+                                    }
+                                }
+                            } else if (kind === 'extra') {
+                                const targetExtra = (state.extraEdges || []).find(ex => ex.id === id);
+                                if (targetExtra) {
+                                    targetExtra.fromId = nextFromId;
+                                    targetExtra.toId = nextToId;
+                                    state.selectedEdge = { kind: 'extra', id, fromId: nextFromId, toId: nextToId };
+                                }
+                            }
+
+                            saveToStorage();
+                            render();
+                            showToast('가지 연결 위치가 변경되었습니다');
+                        };
+
+                        window.addEventListener('mousemove', onMove);
+                        window.addEventListener('mouseup', onUp);
+                    });
+                });
+            });
         }
 
         // 노드 DOM 렌더링
@@ -1449,7 +1906,7 @@
             nodesLayer.innerHTML = '';
 
             Object.values(state.nodes).forEach(node => {
-                const isRoot = node.parentId === null;
+                const isRoot = node.parentId === null && !node.isDetached;
                 const isSelected = state.selectedIds.includes(node.id);
                 const isEditing = state.editingId === node.id;
                 const theme = COLOR_THEMES[node.color] || COLOR_THEMES.indigo;
@@ -1697,6 +2154,55 @@
                         addChildNode(node.id);
                     });
                     el.appendChild(addBtn);
+
+                    // 다른 노드로 가지를 드래그해 연결할 수 있는 연결 포트 핸들 (하단 중앙)
+                    const connectPort = document.createElement('button');
+                    connectPort.className = 'connect-port-btn absolute left-1/2 -bottom-3 -translate-x-1/2 w-5 h-5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-md flex items-center justify-center text-[10px] font-bold z-30 cursor-crosshair';
+                    connectPort.title = '드래그하여 다른 노드와 가지 연결';
+                    connectPort.innerHTML = '⤳';
+                    connectPort.addEventListener('mousedown', (e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+
+                        const tempLine = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                        tempLine.setAttribute('fill', 'none');
+                        tempLine.setAttribute('stroke', '#10b981');
+                        tempLine.setAttribute('stroke-width', '3');
+                        tempLine.setAttribute('stroke-dasharray', '6 4');
+                        edgesLayer.appendChild(tempLine);
+
+                        let targetNodeId = null;
+
+                        const onDragConnectMove = (ev) => {
+                            const [wx, wy] = screenToWorld(ev.clientX, ev.clientY);
+                            tempLine.setAttribute('d', buildEdgePathD(node.x, node.y, wx, wy, state.edgeDefaults.type));
+
+                            document.querySelectorAll('.mindmap-node.connect-target-hover').forEach(el => el.classList.remove('connect-target-hover'));
+                            const under = document.elementFromPoint(ev.clientX, ev.clientY);
+                            const targetEl = under && under.closest ? under.closest('.mindmap-node') : null;
+                            if (targetEl && targetEl.dataset.id !== node.id) {
+                                targetNodeId = targetEl.dataset.id;
+                                targetEl.classList.add('connect-target-hover');
+                            } else {
+                                targetNodeId = null;
+                            }
+                        };
+
+                        const onDragConnectUp = () => {
+                            window.removeEventListener('mousemove', onDragConnectMove);
+                            window.removeEventListener('mouseup', onDragConnectUp);
+                            tempLine.remove();
+                            document.querySelectorAll('.mindmap-node.connect-target-hover').forEach(el => el.classList.remove('connect-target-hover'));
+
+                            if (targetNodeId && targetNodeId !== node.id) {
+                                createBranchBetween(node.id, targetNodeId);
+                            }
+                        };
+
+                        window.addEventListener('mousemove', onDragConnectMove);
+                        window.addEventListener('mouseup', onDragConnectUp);
+                    });
+                    el.appendChild(connectPort);
                 }
 
                 setupNodeInteraction(el, node);
@@ -1724,6 +2230,19 @@
                 if (state.editingId === node.id) return;
                 if (e.button !== undefined && e.button !== 0) return;
                 e.stopPropagation();
+
+                // '가지 연결' 버튼 클릭 대기 상태라면 클릭한 노드를 도착 노드로 즉시 연결
+                if (state.connectingFromId) {
+                    const fromId = state.connectingFromId;
+                    state.connectingFromId = null;
+                    document.getElementById('tb-connect-branch').classList.remove('ring-2', 'ring-emerald-600');
+                    if (fromId !== node.id) {
+                        createBranchBetween(fromId, node.id);
+                    }
+                    return;
+                }
+
+                state.selectedEdge = null;
 
                 if (e.shiftKey) {
                     // Shift + 클릭: 다중 선택 토글
@@ -1857,6 +2376,13 @@
             const count = state.selectedIds.length;
             const primaryId = getPrimarySelectedId();
             const node = primaryId ? state.nodes[primaryId] : null;
+            const edgeToolbar = document.getElementById('edge-toolbar');
+
+            if (state.selectedEdge && edgeToolbar) {
+                edgeToolbar.classList.remove('hidden');
+            } else if (edgeToolbar) {
+                edgeToolbar.classList.add('hidden');
+            }
 
             if (count === 0 || !node) {
                 nodeToolbar.classList.add('hidden');
@@ -1877,19 +2403,20 @@
             singleActions.classList.toggle('hidden', isMulti);
             singleDivider.classList.toggle('hidden', isMulti);
 
-            // 루트 노드만 단독 선택되었는지 여부 확인
-            const hasNonRootSelected = state.selectedIds.some(id => state.nodes[id] && state.nodes[id].parentId !== null);
-            const isOnlyRoot = !hasNonRootSelected;
+            // 중심 루트 노드만 단독 선택되었는지 여부 확인 (독립 노드는 삭제 가능)
+            const hasDeletableSelected = state.selectedIds.some(id => state.nodes[id] && (state.nodes[id].parentId !== null || state.nodes[id].isDetached));
+            const isOnlyMainRoot = !hasDeletableSelected;
+            const hasConnectedBranch = state.selectedIds.some(id => state.nodes[id] && state.nodes[id].parentId !== null);
 
-            document.getElementById('tb-add-sibling').disabled = isOnlyRoot;
-            document.getElementById('tb-add-sibling').classList.toggle('opacity-40', isOnlyRoot);
-            document.getElementById('tb-delete').disabled = isOnlyRoot;
-            document.getElementById('tb-delete').classList.toggle('opacity-40', isOnlyRoot);
+            document.getElementById('tb-add-sibling').disabled = isOnlyMainRoot;
+            document.getElementById('tb-add-sibling').classList.toggle('opacity-40', isOnlyMainRoot);
+            document.getElementById('tb-delete').disabled = isOnlyMainRoot;
+            document.getElementById('tb-delete').classList.toggle('opacity-40', isOnlyMainRoot);
 
             const edgeBtn = document.getElementById('tb-edge-style');
-            edgeBtn.disabled = isOnlyRoot;
-            edgeBtn.classList.toggle('opacity-40', isOnlyRoot);
-            if (isOnlyRoot) {
+            edgeBtn.disabled = !hasConnectedBranch;
+            edgeBtn.classList.toggle('opacity-40', !hasConnectedBranch);
+            if (!hasConnectedBranch) {
                 document.getElementById('node-edge-popover').classList.add('hidden');
             }
 
@@ -1990,8 +2517,11 @@
 
             state.title = tpl.title;
             state.nodes = JSON.parse(JSON.stringify(tpl.nodes));
+            state.extraEdges = [];
             state.drawings = [];
             state.selectedIds = ['root'];
+            state.selectedEdge = null;
+            state.connectingFromId = null;
             state.editingId = null;
             mapTitleInput.value = state.title;
             memoDrawer.classList.add('hidden');
@@ -2080,6 +2610,11 @@
                 }
 
                 if (button === 0) {
+                    state.selectedEdge = null;
+                    if (state.connectingFromId) {
+                        state.connectingFromId = null;
+                        document.getElementById('tb-connect-branch').classList.remove('ring-2', 'ring-emerald-600');
+                    }
                     isMarqueeSelecting = true;
                     marqueeStartX = clientX;
                     marqueeStartY = clientY;
@@ -2218,12 +2753,65 @@
                 const id = getPrimarySelectedId();
                 if (id) addSiblingNode(id);
             });
+            document.getElementById('tb-connect-branch').addEventListener('click', () => {
+                const id = getPrimarySelectedId();
+                if (!id) return;
+                if (state.connectingFromId === id) {
+                    state.connectingFromId = null;
+                    document.getElementById('tb-connect-branch').classList.remove('ring-2', 'ring-emerald-600');
+                    showToast('가지 연결 모드가 취소되었습니다');
+                } else {
+                    state.connectingFromId = id;
+                    document.getElementById('tb-connect-branch').classList.add('ring-2', 'ring-emerald-600');
+                    showToast('연결할 대상 노드를 클릭하세요! (또는 노드 하단 초록색 점을 드래그하세요)');
+                }
+            });
             document.getElementById('tb-edit-text').addEventListener('click', () => {
                 const id = getPrimarySelectedId();
                 if (id) startEditingNode(id);
             });
             document.getElementById('tb-delete').addEventListener('click', () => {
                 if (state.selectedIds.length > 0) deleteNodes(state.selectedIds);
+            });
+
+            // 선택된 가지(연결선) 툴바 액션 (가지 끊기 / 시작↔끝 반전)
+            document.getElementById('btn-delete-selected-edge').addEventListener('click', () => {
+                deleteSelectedEdge();
+            });
+            document.getElementById('btn-swap-edge-direction').addEventListener('click', () => {
+                const edge = state.selectedEdge;
+                if (!edge) return;
+                pushHistory();
+                if (edge.kind === 'parent') {
+                    const oldParent = state.nodes[edge.fromId];
+                    const oldChild = state.nodes[edge.toId];
+                    if (oldParent && oldChild) {
+                        const grandParentId = oldParent.parentId;
+                        const wasDetached = Boolean(oldParent.isDetached);
+                        oldChild.parentId = grandParentId;
+                        oldChild.isDetached = grandParentId === null ? wasDetached : false;
+                        oldParent.parentId = oldChild.id;
+                        oldParent.isDetached = false;
+                        state.selectedEdge = { kind: 'parent', id: `parent_${oldParent.id}`, fromId: oldChild.id, toId: oldParent.id };
+                    }
+                } else if (edge.kind === 'extra') {
+                    const targetExtra = (state.extraEdges || []).find(ex => ex.id === edge.id);
+                    if (targetExtra) {
+                        const tmp = targetExtra.fromId;
+                        targetExtra.fromId = targetExtra.toId;
+                        targetExtra.toId = tmp;
+                        state.selectedEdge = { kind: 'extra', id: edge.id, fromId: targetExtra.fromId, toId: targetExtra.toId };
+                    }
+                }
+                saveToStorage();
+                render();
+                showToast('가지의 시작과 끝 방향이 반전되었습니다');
+            });
+            document.getElementById('tb-copy-node').addEventListener('click', () => {
+                copySelectedNodes();
+            });
+            document.getElementById('tb-paste-node').addEventListener('click', () => {
+                pasteCopiedNodes();
             });
 
             // 색상 변경 (선택된 모든 노드에 일괄 적용)
@@ -2836,24 +3424,32 @@
                             state.selectedIds = [newId];
                             saveToStorage();
                             render();
+                            showToast('이미지 노드가 생성되었습니다');
                         });
                     });
-                    showToast(`${imageFiles.length}개의 이미지 노드가 생성되었습니다`);
                 }
             });
 
-            // 클립보드 붙여넣기 (Ctrl + V) - 외부 이미지 및 텍스트 붙여넣기 지원
+            // 클립보드 붙여넣기 (Ctrl + V) - 내부 복사 노드 우선 붙여넣기 후 외부 이미지/텍스트 처리
             window.addEventListener('paste', (e) => {
                 // 텍스트 입력창이나 메모장, 노드 인라인 편집 중일 때는 기본 브라우저 붙여넣기 유지
                 if (state.editingId) return;
                 if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
 
                 const clipboardData = e.clipboardData || window.clipboardData;
+
+                // 0) 마인드맵 내부에서 Ctrl+C로 복사한 노드가 있고 클립보드에 외부 이미지가 없는 경우 노드 그대로 붙여넣기
+                const items = clipboardData ? Array.from(clipboardData.items || []) : [];
+                const imageItem = items.find(item => item.type.startsWith('image/'));
+                if (!imageItem && internalCopiedNodes && internalCopiedNodes.length > 0) {
+                    e.preventDefault();
+                    pasteCopiedNodes();
+                    return;
+                }
+
                 if (!clipboardData) return;
 
                 // 1) 클립보드에 이미지 파일/데이터가 있는 경우 (캡처 도구, 이미지 복사 등)
-                const items = Array.from(clipboardData.items || []);
-                const imageItem = items.find(item => item.type.startsWith('image/'));
                 if (imageItem) {
                     e.preventDefault();
                     const blob = imageItem.getAsFile();
@@ -3070,6 +3666,7 @@
                 const dataStr = JSON.stringify({
                     title: state.title,
                     nodes: state.nodes,
+                    extraEdges: state.extraEdges,
                     drawings: state.drawings,
                     edgeDefaults: state.edgeDefaults
                 }, null, 2);
@@ -3094,9 +3691,11 @@
                             pushHistory();
                             state.title = parsed.title || '불러온 마인드맵';
                             state.nodes = parsed.nodes;
+                            state.extraEdges = Array.isArray(parsed.extraEdges) ? parsed.extraEdges : [];
                             state.drawings = Array.isArray(parsed.drawings) ? parsed.drawings : [];
                             state.edgeDefaults = parsed.edgeDefaults || { color: 'auto', width: 2.5, type: 'bezier' };
                             state.selectedIds = [];
+                            state.selectedEdge = null;
                             mapTitleInput.value = state.title;
                             saveToStorage();
                             render();
@@ -3213,6 +3812,16 @@
                 if (state.editingId) return;
                 if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
 
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+                    // 브라우저에서 드래그로 일반 글자를 선택 중인 경우가 아니라면 선택된 노드 복사
+                    const winSel = window.getSelection ? window.getSelection().toString() : '';
+                    if (!winSel && state.selectedIds.length > 0) {
+                        e.preventDefault();
+                        copySelectedNodes();
+                        return;
+                    }
+                }
+
                 if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
                     e.preventDefault();
                     state.selectedIds = Object.keys(state.nodes);
@@ -3235,10 +3844,16 @@
 
                 // 도구 단축키 (V: 선택, P: 펜, E: 지우개)
                 if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-                    const k = e.key.toLowerCase();
-                    if (k === 'v') { setCanvasTool('select'); return; }
-                    if (k === 'p') { setCanvasTool('pen'); return; }
-                    if (k === 'e') { setCanvasTool('eraser'); return; }
+                    const keyLower = e.key.toLowerCase();
+                    if (keyLower === 'v') { setCanvasTool('select'); return; }
+                    if (keyLower === 'p') { setCanvasTool('pen'); return; }
+                    if (keyLower === 'e') { setCanvasTool('eraser'); return; }
+                }
+
+                if (state.selectedEdge && (e.key === 'Delete' || e.key === 'Backspace')) {
+                    e.preventDefault();
+                    deleteSelectedEdge();
+                    return;
                 }
 
                 if (state.selectedIds.length === 0) return;
