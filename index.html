@@ -342,6 +342,26 @@
             box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.18) !important;
             z-index: 55 !important;
         }
+
+        /* 글꼴 선택 팝오버 우측 하단 크기 조절 핸들 */
+        .popover-resize-handle {
+            position: absolute;
+            right: 4px;
+            bottom: 4px;
+            width: 16px;
+            height: 16px;
+            cursor: nwse-resize;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #94a3b8;
+            border-radius: 4px;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+        .popover-resize-handle:hover {
+            color: #4f46e5;
+            background-color: rgba(241, 245, 249, 0.9);
+        }
     </style>
 </head>
 <body class="text-slate-800">
@@ -380,119 +400,72 @@
 
             <div class="w-px h-5 bg-slate-200 mx-1"></div>
 
-            <button id="btn-auto-layout" class="px-3 py-1.5 rounded-xl hover:bg-indigo-50 text-indigo-600 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="트리 구조로 깔끔하게 자동 정렬">
-                <i data-lucide="sparkles" class="w-4 h-4"></i>
-                <span>자동 정렬</span>
+            <button id="btn-add-root" class="px-3 py-1.5 rounded-xl hover:bg-indigo-50 text-indigo-700 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="새로운 중심 주제(제일 큰 노드) 추가">
+                <i data-lucide="plus-square" class="w-4 h-4 text-indigo-600"></i>
+                <span>중심 주제</span>
             </button>
 
-            <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
-
-            <!-- 화이트보드 펜 / 지우개 도구 모드 전환 -->
-            <div class="flex items-center bg-slate-100 rounded-xl p-0.5 gap-0.5" title="마인드맵 선택 / 화이트보드 펜 / 지우개 모드">
-                <button data-canvas-tool="select" class="canvas-tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 bg-white text-indigo-600 shadow-xs transition-colors" title="기본 선택 및 이동 모드 (V)">
-                    <i data-lucide="mouse-pointer-2" class="w-3.5 h-3.5"></i>
-                    <span class="hidden md:inline">선택</span>
-                </button>
-                <button data-canvas-tool="pen" class="canvas-tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-slate-600 hover:text-slate-900 transition-colors" title="화이트보드 자유 펜 그리기 (P)">
-                    <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
-                    <span class="hidden md:inline">펜</span>
-                </button>
-                <button data-canvas-tool="eraser" class="canvas-tool-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 text-slate-600 hover:text-slate-900 transition-colors" title="그린 선 지우개 (E)">
-                    <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
-                    <span class="hidden md:inline">지우개</span>
-                </button>
-            </div>
-
-            <!-- 전체 연결선(가지) 기본 스타일 설정 -->
             <div class="relative">
-                <button id="btn-global-edge" class="px-3 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="전체 가지(연결선) 기본 스타일 및 형태 설정">
-                    <i data-lucide="git-branch" class="w-4 h-4 text-indigo-500"></i>
-                    <span class="hidden sm:inline">가지 스타일</span>
+                <button id="btn-auto-layout" class="px-3 py-1.5 rounded-xl hover:bg-indigo-50 text-indigo-600 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="선택한 노드들만 정렬 (가운데 / 왼쪽 / 오른쪽)">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span>자동 정렬</span>
+                    <i data-lucide="chevron-down" class="w-3 h-3 opacity-70"></i>
                 </button>
-                <div id="global-edge-menu" class="hidden absolute right-0 mt-2 w-72 glass-panel rounded-2xl p-4 shadow-xl z-50 border border-slate-200 space-y-3.5">
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-                        <span class="text-xs font-bold text-slate-800">전체 가지(연결선) 기본 설정</span>
-                        <button id="btn-reset-all-edges" class="text-[11px] text-indigo-600 hover:underline font-medium" title="개별 설정된 모든 가지 스타일을 기본값으로 초기화">모두 초기화</button>
+                <div id="auto-layout-menu" class="hidden absolute left-0 mt-2 w-60 glass-panel rounded-2xl p-2 shadow-xl z-50 border border-slate-200 space-y-1">
+                    <div class="px-2.5 py-1 text-[11px] font-bold text-slate-500 border-b border-slate-100">
+                        정렬 방향 선택 <span id="layout-scope-hint" class="text-indigo-600 font-semibold">(선택 노드 기준)</span>
                     </div>
-
-                    <!-- 선 형태 선택 -->
-                    <div>
-                        <label class="block text-[11px] font-semibold text-slate-500 mb-1.5">연결선 형태</label>
-                        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs">
-                            <button data-edge-type="bezier" class="global-edge-type-btn py-1.5 rounded-lg font-medium transition-colors">부드러운 곡선</button>
-                            <button data-edge-type="straight" class="global-edge-type-btn py-1.5 rounded-lg font-medium transition-colors">직선 연결</button>
+                    <button data-layout-dir="center" class="layout-dir-btn w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs font-medium text-slate-700 flex items-center gap-2 transition-colors">
+                        <i data-lucide="align-center" class="w-4 h-4 text-indigo-500"></i>
+                        <div>
+                            <div class="font-semibold text-slate-800">가운데 기준 정렬</div>
+                            <div class="text-[10px] text-slate-400">선택 노드를 중심으로 좌우 균형 배치</div>
                         </div>
-                    </div>
-
-                    <!-- 기본 선 색상 -->
-                    <div>
-                        <label class="block text-[11px] font-semibold text-slate-500 mb-1.5">기본 가지 색상</label>
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            <button data-global-edge-color="auto" class="global-edge-color-btn px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-medium bg-white hover:bg-slate-50" title="각 노드의 테마 색상을 따라감">노드색 연동</button>
-                            <button data-global-edge-color="#6366f1" class="global-edge-color-btn w-5 h-5 rounded-full bg-indigo-500 hover:scale-110 transition-transform"></button>
-                            <button data-global-edge-color="#0ea5e9" class="global-edge-color-btn w-5 h-5 rounded-full bg-sky-500 hover:scale-110 transition-transform"></button>
-                            <button data-global-edge-color="#10b981" class="global-edge-color-btn w-5 h-5 rounded-full bg-emerald-500 hover:scale-110 transition-transform"></button>
-                            <button data-global-edge-color="#f59e0b" class="global-edge-color-btn w-5 h-5 rounded-full bg-amber-500 hover:scale-110 transition-transform"></button>
-                            <button data-global-edge-color="#f43f5e" class="global-edge-color-btn w-5 h-5 rounded-full bg-rose-500 hover:scale-110 transition-transform"></button>
-                            <button data-global-edge-color="#64748b" class="global-edge-color-btn w-5 h-5 rounded-full bg-slate-500 hover:scale-110 transition-transform"></button>
-                            <input type="color" id="global-edge-custom-color" value="#6366f1" class="w-5 h-5 rounded cursor-pointer border-0 p-0 bg-transparent" title="사용자 지정 색상" />
+                    </button>
+                    <button data-layout-dir="left" class="layout-dir-btn w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs font-medium text-slate-700 flex items-center gap-2 transition-colors">
+                        <i data-lucide="align-left" class="w-4 h-4 text-sky-500"></i>
+                        <div>
+                            <div class="font-semibold text-slate-800">왼쪽 방향 정렬</div>
+                            <div class="text-[10px] text-slate-400">기준점에서 왼쪽으로 가지 확장 / 좌측 맞춤</div>
                         </div>
-                    </div>
-
-                    <!-- 기본 선 굵기 -->
-                    <div>
-                        <div class="flex justify-between items-center mb-1">
-                            <label class="text-[11px] font-semibold text-slate-500">기본 가지 굵기</label>
-                            <span id="global-edge-width-label" class="text-[11px] font-bold text-indigo-600">2.5px</span>
+                    </button>
+                    <button data-layout-dir="right" class="layout-dir-btn w-full text-left px-3 py-2 rounded-xl hover:bg-indigo-50 text-xs font-medium text-slate-700 flex items-center gap-2 transition-colors">
+                        <i data-lucide="align-right" class="w-4 h-4 text-emerald-500"></i>
+                        <div>
+                            <div class="font-semibold text-slate-800">오른쪽 방향 정렬</div>
+                            <div class="text-[10px] text-slate-400">기준점에서 오른쪽으로 가지 확장 / 우측 맞춤</div>
                         </div>
-                        <input type="range" id="global-edge-width-slider" min="1" max="8" step="0.5" value="2.5"
-                            class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
-                    </div>
-                </div>
-            </div>
-
-            <!-- 템플릿 선택 드롭다운 -->
-            <div class="relative">
-                <button id="btn-templates" class="px-3 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="추천 마인드맵 템플릿 불러오기">
-                    <i data-lucide="layout-template" class="w-4 h-4 text-emerald-600"></i>
-                    <span class="hidden sm:inline">템플릿</span>
-                </button>
-                <div id="templates-menu" class="hidden absolute right-0 mt-2 w-56 glass-panel rounded-2xl p-1.5 shadow-xl z-50 border border-slate-200">
-                    <button data-template="blank" class="template-item w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
-                        <i data-lucide="file-plus" class="w-4 h-4 text-slate-400"></i> 빈 마인드맵 시작
                     </button>
-                    <button data-template="project" class="template-item w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
-                        <i data-lucide="rocket" class="w-4 h-4 text-indigo-500"></i> 신규 서비스 런칭 기획
-                    </button>
-                    <button data-template="brainstorm" class="template-item w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
-                        <i data-lucide="lightbulb" class="w-4 h-4 text-amber-500"></i> 아이디어 브레인스토밍
-                    </button>
-                    <button data-template="book" class="template-item w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
-                        <i data-lucide="book-open" class="w-4 h-4 text-emerald-500"></i> 독서 노트 정리
+                    <div class="border-t border-slate-100 my-1"></div>
+                    <button id="btn-distribute-vertical" class="w-full text-left px-3 py-2 rounded-xl hover:bg-amber-50 text-xs font-medium text-slate-700 flex items-center gap-2 transition-colors">
+                        <i data-lucide="align-vertical-space-around" class="w-4 h-4 text-amber-500"></i>
+                        <div>
+                            <div class="font-semibold text-slate-800">세로 간격 공평하게 맞추기</div>
+                            <div class="text-[10px] text-slate-400">선택한 노드들 사이의 세로 여백 균등 분배</div>
+                        </div>
                     </button>
                 </div>
             </div>
 
+            <!-- 파일 백업/내보내기 드롭다운 -->
             <div class="relative">
-                <button id="btn-file-menu" class="px-3 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 font-medium text-xs sm:text-sm flex items-center gap-1.5 transition-colors" title="내보내기 및 불러오기">
-                    <i data-lucide="folder-down" class="w-4 h-4 text-blue-600"></i>
-                    <span class="hidden md:inline">파일</span>
+                <button id="btn-file-menu" class="px-2.5 py-1.5 rounded-xl hover:bg-slate-100 text-slate-700 font-medium text-xs sm:text-sm flex items-center gap-1 transition-colors" title="저장 및 내보내기">
+                    <i data-lucide="folder-down" class="w-4 h-4 text-slate-500"></i>
+                    <span class="hidden sm:inline">파일</span>
                 </button>
-                <div id="file-dropdown" class="hidden absolute right-0 mt-2 w-48 glass-panel rounded-2xl p-1.5 shadow-xl z-50">
-                    <button id="btn-export-png" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
-                        <i data-lucide="image" class="w-4 h-4 text-indigo-500"></i> PNG 이미지 저장
+                <div id="file-dropdown" class="hidden absolute right-0 mt-2 w-52 glass-panel rounded-2xl p-1.5 shadow-xl z-50">
+                    <button id="btn-export-png" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2.5 text-slate-700">
+                        <i data-lucide="image" class="w-4 h-4 text-indigo-500"></i> PNG 이미지로 저장
                     </button>
-                    <button id="btn-export-json" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700">
-                        <i data-lucide="download" class="w-4 h-4 text-slate-500"></i> JSON 내보내기
+                    <button id="btn-export-json" class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2.5 text-slate-700">
+                        <i data-lucide="download" class="w-4 h-4 text-emerald-500"></i> JSON 백업 내보내기
                     </button>
-                    <label class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2 text-slate-700 cursor-pointer">
-                        <i data-lucide="upload" class="w-4 h-4 text-slate-500"></i> JSON 불러오기
+                    <label class="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-100 text-sm flex items-center gap-2.5 text-slate-700 cursor-pointer">
+                        <i data-lucide="upload" class="w-4 h-4 text-blue-500"></i> JSON 불러오기
                         <input id="input-import-json" type="file" accept=".json" class="hidden" />
                     </label>
                 </div>
             </div>
-
-            <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
 
             <button id="btn-shortcuts" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors" title="단축키 안내">
                 <i data-lucide="keyboard" class="w-4 h-4"></i>
@@ -624,8 +597,8 @@
                 </button>
 
                 <!-- 메모장 스타일 글꼴 선택 팝오버 -->
-                <div id="font-picker-popover" class="hidden absolute left-0 mt-2 w-72 glass-panel rounded-2xl p-3.5 shadow-2xl z-50 border border-slate-200 space-y-2.5 text-left">
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div id="font-picker-popover" class="hidden absolute left-0 mt-2 w-80 min-w-[260px] max-w-[90vw] min-h-[300px] max-h-[82vh] glass-panel rounded-2xl p-3.5 pb-5 shadow-2xl z-50 border border-slate-200 flex flex-col gap-2.5 text-left" style="height: 380px;">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-2 shrink-0">
                         <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                             <i data-lucide="type" class="w-3.5 h-3.5 text-indigo-600"></i> 글꼴 선택 (메모장 스타일)
                         </span>
@@ -635,20 +608,28 @@
                     </div>
 
                     <!-- 글꼴 검색 및 직접 입력 -->
-                    <div class="flex gap-1.5">
+                    <div class="flex gap-1.5 shrink-0">
                         <input id="node-font-input" type="text" placeholder="글꼴 검색 또는 이름 직접 입력..."
                             class="flex-1 text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-indigo-500 text-slate-700" />
                         <button id="btn-apply-font-input" class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">적용</button>
                     </div>
 
                     <!-- 실시간 글꼴 미리보기 박스 -->
-                    <div id="font-preview-box" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-center text-sm text-slate-800 truncate">
+                    <div id="font-preview-box" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-center text-sm text-slate-800 truncate shrink-0">
                         가나다라마바사 ABC 123
                     </div>
 
-                    <!-- 스크롤 가능한 글꼴 목록 (각 항목이 실제 해당 폰트로 표시됨) -->
-                    <div id="font-list-container" class="max-h-48 overflow-y-auto border border-slate-200/80 rounded-xl bg-white divide-y divide-slate-100 text-xs">
+                    <!-- 스크롤 가능한 글꼴 목록 (창 크기에 맞춰 유동적으로 확장) -->
+                    <div id="font-list-container" class="flex-1 min-h-[120px] overflow-y-auto border border-slate-200/80 rounded-xl bg-white divide-y divide-slate-100 text-xs">
                         <!-- JS로 동적 렌더링 -->
+                    </div>
+
+                    <!-- 우측 하단 크기 조절 드래그 핸들 -->
+                    <div id="font-picker-resize-handle" class="popover-resize-handle" title="드래그하여 글꼴 창 크기 조절">
+                        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                            <line x1="9" y1="3" x2="3" y2="9" />
+                            <line x1="9" y1="7" x2="7" y2="9" />
+                        </svg>
                     </div>
                 </div>
             </div>
@@ -855,7 +836,9 @@
         <button id="btn-zoom-out" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors" title="축소 (-)">
             <i data-lucide="minus" class="w-4 h-4"></i>
         </button>
-        <span id="zoom-level-text" class="text-xs font-semibold text-slate-600 w-12 text-center select-none">100%</span>
+        <span id="zoom-level-text" class="text-xs font-semibold text-slate-600 w-12 text-center select-none cursor-pointer hover:bg-slate-100 rounded-lg py-1 transition-colors" title="더블클릭하여 확대/축소 배율(%) 직접 입력">100%</span>
+        <input id="zoom-level-input" type="number" min="25" max="250" step="5" value="100"
+            class="hidden w-12 text-center text-xs font-bold text-indigo-600 bg-indigo-50 border border-indigo-300 rounded-lg py-1 focus:outline-none" title="배율 입력 후 Enter (25~250%)" />
         <button id="btn-zoom-in" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors" title="확대 (+)">
             <i data-lucide="plus" class="w-4 h-4"></i>
         </button>
@@ -1090,6 +1073,7 @@
         const saveStatusEl = document.getElementById('save-status');
         const nodeToolbar = document.getElementById('node-toolbar');
         const zoomLevelText = document.getElementById('zoom-level-text');
+        const zoomLevelInput = document.getElementById('zoom-level-input');
         const memoDrawer = document.getElementById('memo-drawer');
         const memoNodeTitle = document.getElementById('memo-node-title');
         const memoTextarea = document.getElementById('memo-textarea');
@@ -1421,16 +1405,25 @@
 
         // 단일 또는 다중 선택된 노드 및 하위 서브트리 삭제
         function deleteNodes(targetIds) {
+            const allMainRoots = Object.values(state.nodes).filter(n => n.parentId === null && !n.isDetached);
             const ids = (Array.isArray(targetIds) ? targetIds : [targetIds])
-                .filter(id => state.nodes[id] && (state.nodes[id].parentId !== null || state.nodes[id].isDetached));
+                .filter(id => {
+                    const n = state.nodes[id];
+                    if (!n) return false;
+                    // 중심 주제가 2개 이상이면 중심 주제도 삭제 허용 (단, 마지막 1개는 보호)
+                    if (n.parentId === null && !n.isDetached) {
+                        return allMainRoots.length > 1;
+                    }
+                    return true;
+                });
 
             if (ids.length === 0) {
-                showToast('중심 주제는 삭제할 수 없습니다');
+                showToast('마지막 남은 중심 주제는 삭제할 수 없습니다');
                 return;
             }
 
             pushHistory();
-            const firstParentId = state.nodes[ids[0]]?.parentId || 'root';
+            const firstParentId = state.nodes[ids[0]]?.parentId || Object.keys(state.nodes).find(k => !ids.includes(k)) || 'root';
 
             // 재귀적으로 자식 삭제 및 관련 추가 가지 정리
             function removeRecursive(id) {
@@ -1447,6 +1440,264 @@
             saveToStorage();
             render();
             showToast(ids.length > 1 ? `${ids.length}개 노드 그룹이 삭제되었습니다` : '노드가 삭제되었습니다');
+        }
+
+        // 새로운 중심 주제(제일 큰 루트 노드) 추가
+        function addMainRootNode() {
+            pushHistory();
+            const existingRoots = Object.values(state.nodes).filter(n => n.parentId === null && !n.isDetached);
+            const paletteKeys = ['indigo', 'blue', 'emerald', 'amber', 'rose', 'purple'];
+            const nextColor = paletteKeys[existingRoots.length % paletteKeys.length];
+
+            let targetX = 0;
+            let targetY = 0;
+            if (existingRoots.length > 0) {
+                const maxY = Math.max(...existingRoots.map(r => r.y));
+                const firstRoot = existingRoots[0];
+                targetX = firstRoot.x;
+                targetY = maxY + 260;
+            }
+
+            const newId = generateId();
+            state.nodes[newId] = {
+                id: newId,
+                parentId: null,
+                isDetached: false,
+                text: `중심 주제 ${existingRoots.length + 1}`,
+                x: targetX,
+                y: targetY,
+                color: nextColor,
+                size: 'lg',
+                shape: 'box',
+                memo: ''
+            };
+
+            state.selectedIds = [newId];
+            state.selectedEdge = null;
+            saveToStorage();
+            render();
+            startEditingNode(newId);
+            showToast('새로운 중심 주제가 추가되었습니다');
+        }
+
+        // 선택한 노드(들)만 지정된 방향('center' | 'left' | 'right')으로 실제 박스 크기 기준 부분 자동 정렬
+        function autoLayout(direction = 'right', animate = false) {
+            const BRANCH_GAP_X = 72; // 부모 박스와 자식 박스 사이의 순수 여백 간격
+            const SIBLING_GAP_Y = 24; // 형제 박스 사이의 순수 세로 여백 간격
+
+            // 노드의 실제 화면상 가로·세로 크기(월드 좌표 기준) 측정 헬퍼
+            function getNodeDimensions(nodeId) {
+                const node = state.nodes[nodeId];
+                const domEl = nodesLayer.querySelector(`[data-id="${nodeId}"]`);
+                if (domEl && domEl.offsetWidth > 0 && domEl.offsetHeight > 0) {
+                    return { w: domEl.offsetWidth, h: domEl.offsetHeight };
+                }
+                const estW = (node && node.widthMode === 'custom' && node.customWidth)
+                    ? node.customWidth
+                    : ((node && node.imageWidth) ? Math.max(140, node.imageWidth + 28) : 160);
+                const estH = (node && node.shape === 'circle')
+                    ? estW
+                    : ((node && node.imageWidth) ? Math.round(node.imageWidth * 0.75) + 46 : 48);
+                return { w: estW, h: estH };
+            }
+
+            // 서브트리 필요 높이 계산 (실제 노드 높이 + 여백 반영)
+            function calcSubtreeHeight(nodeId) {
+                const { h: selfH } = getNodeDimensions(nodeId);
+                const children = getChildren(nodeId);
+                if (children.length === 0) return selfH + SIBLING_GAP_Y;
+                let childrenTotal = 0;
+                children.forEach(c => {
+                    childrenTotal += calcSubtreeHeight(c.id);
+                });
+                return Math.max(selfH + SIBLING_GAP_Y, childrenTotal);
+            }
+
+            // 단방향(왼쪽 또는 오른쪽) 트리 재귀 배치 (실제 박스 너비 기준 간격 계산)
+            function layoutDirectionalSubtree(nodeId, centerX, startY, height, dirSign) {
+                const node = state.nodes[nodeId];
+                const { w: parentW } = getNodeDimensions(nodeId);
+                node.x = centerX;
+                node.y = startY + height / 2;
+
+                const children = getChildren(nodeId);
+                let currentY = startY;
+                children.forEach(child => {
+                    const childHeight = calcSubtreeHeight(child.id);
+                    const { w: childW } = getNodeDimensions(child.id);
+                    const nextCenterX = centerX + dirSign * (parentW / 2 + BRANCH_GAP_X + childW / 2);
+                    layoutDirectionalSubtree(child.id, nextCenterX, currentY, childHeight, dirSign);
+                    currentY += childHeight;
+                });
+            }
+
+            // 가운데 기준(좌우 양방향 방사형) 트리 배치
+            function layoutCenteredSubtree(rootId, anchorX, anchorY) {
+                const rootNode = state.nodes[rootId];
+                const { w: rootW } = getNodeDimensions(rootId);
+                rootNode.x = anchorX;
+                rootNode.y = anchorY;
+
+                const children = getChildren(rootId);
+                if (children.length === 0) return;
+
+                const rightGroup = [];
+                const leftGroup = [];
+                children.forEach((child, idx) => {
+                    if (idx % 2 === 0) rightGroup.push(child);
+                    else leftGroup.push(child);
+                });
+
+                const rightTotalH = rightGroup.reduce((acc, c) => acc + calcSubtreeHeight(c.id), 0);
+                let curRightY = anchorY - rightTotalH / 2;
+                rightGroup.forEach(child => {
+                    const h = calcSubtreeHeight(child.id);
+                    const { w: childW } = getNodeDimensions(child.id);
+                    const childCenterX = anchorX + (rootW / 2 + BRANCH_GAP_X + childW / 2);
+                    layoutDirectionalSubtree(child.id, childCenterX, curRightY, h, 1);
+                    curRightY += h;
+                });
+
+                const leftTotalH = leftGroup.reduce((acc, c) => acc + calcSubtreeHeight(c.id), 0);
+                let curLeftY = anchorY - leftTotalH / 2;
+                leftGroup.forEach(child => {
+                    const h = calcSubtreeHeight(child.id);
+                    const { w: childW } = getNodeDimensions(child.id);
+                    const childCenterX = anchorX - (rootW / 2 + BRANCH_GAP_X + childW / 2);
+                    layoutDirectionalSubtree(child.id, childCenterX, curLeftY, h, -1);
+                    curLeftY += h;
+                });
+            }
+
+            // 1. 정렬 대상 노드 결정: 선택된 노드가 있으면 선택된 노드들만 대상으로 처리
+            let targetIds = state.selectedIds.filter(id => Boolean(state.nodes[id]));
+            if (targetIds.length === 0) {
+                targetIds = Object.values(state.nodes)
+                    .filter(n => n.parentId === null && !n.isDetached)
+                    .map(n => n.id);
+            }
+            if (targetIds.length === 0) return;
+
+            pushHistory();
+
+            const targetSet = new Set(targetIds);
+            const topSelectedIds = targetIds.filter(id => {
+                let cur = state.nodes[id];
+                while (cur && cur.parentId) {
+                    if (targetSet.has(cur.parentId)) return false;
+                    cur = state.nodes[cur.parentId];
+                }
+                return true;
+            });
+
+            // 여러 노드를 직접 선택했을 때 실제 박스 모서리(왼쪽 끝 / 가운데 / 오른쪽 끝) 및 높이 기준으로 정렬
+            const allLeafSelected = topSelectedIds.length > 1 && topSelectedIds.every(id => getChildren(id).length === 0);
+
+            if (allLeafSelected) {
+                const selectedNodes = topSelectedIds.map(id => {
+                    const n = state.nodes[id];
+                    const dim = getNodeDimensions(id);
+                    return { node: n, w: dim.w, h: dim.h };
+                }).sort((a, b) => a.node.y - b.node.y);
+
+                const leftEdges = selectedNodes.map(item => item.node.x - item.w / 2);
+                const rightEdges = selectedNodes.map(item => item.node.x + item.w / 2);
+                const centerXs = selectedNodes.map(item => item.node.x);
+
+                const targetLeftEdge = Math.min(...leftEdges);
+                const targetRightEdge = Math.max(...rightEdges);
+                const targetCenterX = centerXs.reduce((a, b) => a + b, 0) / centerXs.length;
+
+                let currentTopY = Math.min(...selectedNodes.map(item => item.node.y - item.h / 2));
+
+                selectedNodes.forEach(item => {
+                    if (direction === 'left') {
+                        // 각 박스의 왼쪽 끝 모서리가 일직선으로 맞도록 배치
+                        item.node.x = Math.round(targetLeftEdge + item.w / 2);
+                    } else if (direction === 'right') {
+                        // 각 박스의 오른쪽 끝 모서리가 일직선으로 맞도록 배치
+                        item.node.x = Math.round(targetRightEdge - item.w / 2);
+                    } else {
+                        // 각 박스의 가로 중심이 일직선으로 맞도록 배치
+                        item.node.x = Math.round(targetCenterX);
+                    }
+                    item.node.y = Math.round(currentTopY + item.h / 2);
+                    currentTopY += item.h + SIBLING_GAP_Y;
+                });
+            } else {
+                // 선택된 서브트리 루트의 실제 박스 크기를 기준으로 하위 트리 정렬
+                const dirSign = direction === 'left' ? -1 : 1;
+                topSelectedIds.forEach(rootId => {
+                    const rootNode = state.nodes[rootId];
+                    if (!rootNode) return;
+                    const anchorX = rootNode.x;
+                    const anchorY = rootNode.y;
+
+                    if (direction === 'center') {
+                        layoutCenteredSubtree(rootId, anchorX, anchorY);
+                    } else {
+                        const totalH = calcSubtreeHeight(rootId);
+                        layoutDirectionalSubtree(rootId, anchorX, anchorY - totalH / 2, totalH, dirSign);
+                    }
+                });
+            }
+
+            saveToStorage();
+            render();
+            if (animate) fitToScreen(true);
+
+            const dirLabel = direction === 'center' ? '가운데' : (direction === 'left' ? '왼쪽' : '오른쪽');
+            showToast(state.selectedIds.length > 0
+                ? `선택한 노드 크기를 기준으로 ${dirLabel} 정렬되었습니다`
+                : `전체 주제가 ${dirLabel} 기준으로 정렬되었습니다`);
+        }
+
+        // 선택한 노드들 사이의 세로(높이) 여백 공간을 공평하게 균등 분배
+        function distributeSelectedVerticalSpacing() {
+            const targetIds = state.selectedIds.filter(id => Boolean(state.nodes[id]));
+            if (targetIds.length < 3) {
+                showToast('세로 간격을 공평하게 맞추려면 3개 이상의 노드를 선택해주세요');
+                return;
+            }
+
+            const items = targetIds.map(id => {
+                const node = state.nodes[id];
+                const domEl = nodesLayer.querySelector(`[data-id="${id}"]`);
+                const h = (domEl && domEl.offsetHeight > 0)
+                    ? domEl.offsetHeight
+                    : ((node.imageWidth) ? Math.round(node.imageWidth * 0.75) + 46 : 48);
+                return {
+                    node,
+                    h,
+                    top: node.y - h / 2,
+                    bottom: node.y + h / 2
+                };
+            }).sort((a, b) => a.node.y - b.node.y);
+
+            const firstItem = items[0];
+            const lastItem = items[items.length - 1];
+            const totalSpan = lastItem.bottom - firstItem.top;
+            const totalNodesHeight = items.reduce((sum, item) => sum + item.h, 0);
+            const equalGap = (totalSpan - totalNodesHeight) / (items.length - 1);
+
+            pushHistory();
+
+            let cursorTop = firstItem.top;
+            items.forEach((item, idx) => {
+                if (idx === 0) {
+                    cursorTop = item.bottom + equalGap;
+                    return;
+                }
+                if (idx === items.length - 1) {
+                    return;
+                }
+                item.node.y = Math.round(cursorTop + item.h / 2);
+                cursorTop += item.h + equalGap;
+            });
+
+            saveToStorage();
+            render();
+            showToast(`${items.length}개 노드의 사이 세로 간격을 공평하게 맞추었습니다`);
         }
 
         // 두 노드 사이에 가지(연결선) 추가 헬퍼
@@ -1527,51 +1778,6 @@
             saveToStorage();
             render();
             showToast('가지 연결이 해제되었습니다');
-        }
-
-        // 트리 자동 정렬 알고리즘 (수평 우측 확장형 깔끔한 트리 레이아웃)
-        function autoLayout(animate = true) {
-            const root = Object.values(state.nodes).find(n => n.parentId === null && !n.isDetached);
-            if (!root) return;
-
-            pushHistory();
-
-            const LEVEL_GAP_X = 250;
-            const SIBLING_GAP_Y = 72;
-
-            // 각 서브트리의 필요 높이 계산
-            function calcSubtreeHeight(nodeId) {
-                const children = getChildren(nodeId);
-                if (children.length === 0) return SIBLING_GAP_Y;
-                let total = 0;
-                children.forEach(c => {
-                    total += calcSubtreeHeight(c.id);
-                });
-                return total;
-            }
-
-            // 좌표 재귀 배치
-            function layoutSubtree(nodeId, x, startY, height) {
-                const node = state.nodes[nodeId];
-                node.x = x;
-                node.y = startY + height / 2;
-
-                const children = getChildren(nodeId);
-                let currentY = startY;
-                children.forEach(child => {
-                    const childHeight = calcSubtreeHeight(child.id);
-                    layoutSubtree(child.id, x + LEVEL_GAP_X, currentY, childHeight);
-                    currentY += childHeight;
-                });
-            }
-
-            const totalHeight = calcSubtreeHeight(root.id);
-            layoutSubtree(root.id, 0, -totalHeight / 2, totalHeight);
-
-            saveToStorage();
-            render();
-            if (animate) fitToScreen(true);
-            showToast('트리 구조로 자동 정렬되었습니다');
         }
 
         // 전체 노드와 필기가 화면 중앙에 들어오도록 뷰 맞춤
@@ -2420,18 +2626,19 @@
 
             const isMulti = count > 1;
             const multiBadge = document.getElementById('multi-select-badge');
-            const singleActions = document.getElementById('single-node-actions');
-            const singleDivider = document.getElementById('single-actions-divider');
 
             multiBadge.classList.toggle('hidden', !isMulti);
             if (isMulti) {
                 document.getElementById('multi-select-count').textContent = `${count}개 선택됨`;
             }
-            singleActions.classList.toggle('hidden', isMulti);
-            singleDivider.classList.toggle('hidden', isMulti);
-
-            // 중심 루트 노드만 단독 선택되었는지 여부 확인 (독립 노드는 삭제 가능)
-            const hasDeletableSelected = state.selectedIds.some(id => state.nodes[id] && (state.nodes[id].parentId !== null || state.nodes[id].isDetached));
+            // 중심 루트 노드만 단독 선택되었는지 여부 확인 (독립 노드 또는 복수 중심 주제는 삭제 가능)
+            const totalMainRoots = Object.values(state.nodes).filter(n => n.parentId === null && !n.isDetached).length;
+            const hasDeletableSelected = state.selectedIds.some(id => {
+                const n = state.nodes[id];
+                if (!n) return false;
+                if (n.parentId === null && !n.isDetached) return totalMainRoots > 1;
+                return true;
+            });
             const isOnlyMainRoot = !hasDeletableSelected;
             // 기본 부모-자식 가지 또는 추가 연결선(extraEdges)이 하나라도 연결되어 있으면 가지 스타일 편집 허용
             const hasConnectedBranch = state.selectedIds.some(id => {
@@ -2813,9 +3020,37 @@
 
             document.getElementById('btn-undo').addEventListener('click', undo);
             document.getElementById('btn-redo').addEventListener('click', redo);
-            document.getElementById('btn-auto-layout').addEventListener('click', () => autoLayout(true));
+            document.getElementById('btn-add-root').addEventListener('click', addMainRootNode);
 
-            // 노드 전용 툴바 액션 (단일/다중 선택 지원)
+            // 자동 정렬 방향 드롭다운 메뉴 제어 (가운데 / 왼쪽 / 오른쪽)
+            const autoLayoutMenu = document.getElementById('auto-layout-menu');
+            document.getElementById('btn-auto-layout').addEventListener('click', (e) => {
+                e.stopPropagation();
+                const hintEl = document.getElementById('layout-scope-hint');
+                if (hintEl) {
+                    hintEl.textContent = state.selectedIds.length > 0
+                        ? `(선택된 ${state.selectedIds.length}개 노드 기준)`
+                        : '(전체 중심 주제 기준)';
+                }
+                autoLayoutMenu.classList.toggle('hidden');
+                fileDropdown.classList.add('hidden');
+            });
+            autoLayoutMenu.addEventListener('click', (e) => e.stopPropagation());
+
+            document.querySelectorAll('.layout-dir-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const dir = btn.dataset.layoutDir || 'right';
+                    autoLayoutMenu.classList.add('hidden');
+                    autoLayout(dir, false);
+                });
+            });
+
+            document.getElementById('btn-distribute-vertical').addEventListener('click', () => {
+                autoLayoutMenu.classList.add('hidden');
+                distributeSelectedVerticalSpacing();
+            });
+
+            // 노드 상단 툴바 액션
             document.getElementById('tb-add-child').addEventListener('click', () => {
                 const id = getPrimarySelectedId();
                 if (id) addChildNode(id);
@@ -2830,11 +3065,10 @@
                 if (state.connectingFromId === id) {
                     state.connectingFromId = null;
                     document.getElementById('tb-connect-branch').classList.remove('ring-2', 'ring-emerald-600');
-                    showToast('가지 연결 모드가 취소되었습니다');
                 } else {
                     state.connectingFromId = id;
                     document.getElementById('tb-connect-branch').classList.add('ring-2', 'ring-emerald-600');
-                    showToast('연결할 대상 노드를 클릭하세요! (또는 노드 하단 초록색 점을 드래그하세요)');
+                    showToast('연결할 대상 노드를 클릭하세요');
                 }
             });
             document.getElementById('tb-edit-text').addEventListener('click', () => {
@@ -2845,33 +3079,35 @@
                 if (state.selectedIds.length > 0) deleteNodes(state.selectedIds);
             });
 
-            // 선택된 가지(연결선) 툴바 액션 (가지 끊기 / 시작↔끝 반전)
-            document.getElementById('btn-delete-selected-edge').addEventListener('click', () => {
-                deleteSelectedEdge();
-            });
+            // 선택된 가지 전용 툴바 버튼 (반전 / 끊기 / 색상 / 굵기)
             document.getElementById('btn-swap-edge-direction').addEventListener('click', () => {
                 const edge = state.selectedEdge;
                 if (!edge) return;
+                const fromNode = state.nodes[edge.fromId];
+                const toNode = state.nodes[edge.toId];
+                if (!fromNode || !toNode) return;
                 pushHistory();
-                if (edge.kind === 'parent') {
-                    const oldParent = state.nodes[edge.fromId];
-                    const oldChild = state.nodes[edge.toId];
-                    if (oldParent && oldChild) {
-                        const grandParentId = oldParent.parentId;
-                        const wasDetached = Boolean(oldParent.isDetached);
-                        oldChild.parentId = grandParentId;
-                        oldChild.isDetached = grandParentId === null ? wasDetached : false;
-                        oldParent.parentId = oldChild.id;
-                        oldParent.isDetached = false;
-                        state.selectedEdge = { kind: 'parent', id: `parent_${oldParent.id}`, fromId: oldChild.id, toId: oldParent.id };
+                if (edge.kind === 'extra') {
+                    const targetEx = (state.extraEdges || []).find(ex => ex.id === edge.id);
+                    if (targetEx) {
+                        const tmp = targetEx.fromId;
+                        targetEx.fromId = targetEx.toId;
+                        targetEx.toId = tmp;
+                        state.selectedEdge = { kind: 'extra', id: targetEx.id, fromId: targetEx.fromId, toId: targetEx.toId };
                     }
-                } else if (edge.kind === 'extra') {
-                    const targetExtra = (state.extraEdges || []).find(ex => ex.id === edge.id);
-                    if (targetExtra) {
-                        const tmp = targetExtra.fromId;
-                        targetExtra.fromId = targetExtra.toId;
-                        targetExtra.toId = tmp;
-                        state.selectedEdge = { kind: 'extra', id: edge.id, fromId: targetExtra.fromId, toId: targetExtra.toId };
+                } else if (edge.kind === 'parent') {
+                    if (fromNode.parentId === null && fromNode.isDetached) {
+                        toNode.parentId = null;
+                        toNode.isDetached = true;
+                        fromNode.parentId = toNode.id;
+                        fromNode.isDetached = false;
+                        state.selectedEdge = { kind: 'parent', id: `parent_${fromNode.id}`, fromId: toNode.id, toId: fromNode.id };
+                    } else {
+                        toNode.parentId = null;
+                        toNode.isDetached = true;
+                        const newExtraId = 'edge_' + Math.random().toString(36).substring(2, 9);
+                        state.extraEdges.push({ id: newExtraId, fromId: toNode.id, toId: fromNode.id, color: null, width: null });
+                        state.selectedEdge = { kind: 'extra', id: newExtraId, fromId: toNode.id, toId: fromNode.id };
                     }
                 }
                 saveToStorage();
@@ -2879,20 +3115,21 @@
                 showToast('가지의 시작과 끝 방향이 반전되었습니다');
             });
 
-            // 선택된 가지(연결선) 전용 툴바에서 직접 색상/굵기 변경 헬퍼
+            document.getElementById('btn-delete-selected-edge').addEventListener('click', deleteSelectedEdge);
+
             const applyStyleToSelectedEdge = (newColor, newWidth) => {
                 const edge = state.selectedEdge;
                 if (!edge) return;
                 if (edge.kind === 'parent') {
                     const childNode = state.nodes[edge.toId];
                     if (childNode) {
-                        if (newColor !== undefined) childNode.edgeColor = (newColor === 'auto') ? null : newColor;
+                        if (newColor !== undefined) childNode.edgeColor = newColor === 'auto' ? null : newColor;
                         if (newWidth !== undefined) childNode.edgeWidth = newWidth;
                     }
                 } else if (edge.kind === 'extra') {
                     const targetEx = (state.extraEdges || []).find(ex => ex.id === edge.id);
                     if (targetEx) {
-                        if (newColor !== undefined) targetEx.color = (newColor === 'auto') ? null : newColor;
+                        if (newColor !== undefined) targetEx.color = newColor === 'auto' ? null : newColor;
                         if (newWidth !== undefined) targetEx.width = newWidth;
                     }
                 }
@@ -2906,6 +3143,7 @@
                     applyStyleToSelectedEdge(btn.dataset.selEdgeColor, undefined);
                 });
             });
+
             document.getElementById('sel-edge-custom-color').addEventListener('input', (e) => {
                 applyStyleToSelectedEdge(e.target.value, undefined);
             });
@@ -3035,67 +3273,6 @@
                 applyEdgeStyleToDescendants(state.selectedIds, sample.edgeColor || null, sample.edgeWidth || null);
             });
 
-            // 전체 기본 가지 스타일 메뉴 제어
-            const globalEdgeMenu = document.getElementById('global-edge-menu');
-            document.getElementById('btn-global-edge').addEventListener('click', (e) => {
-                e.stopPropagation();
-                globalEdgeMenu.classList.toggle('hidden');
-                templatesMenu.classList.add('hidden');
-                fileDropdown.classList.add('hidden');
-                updateGlobalEdgeUI();
-            });
-            globalEdgeMenu.addEventListener('click', (e) => e.stopPropagation());
-
-            // 전체 연결선 형태 (곡선 / 직선)
-            document.querySelectorAll('.global-edge-type-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    pushHistory();
-                    state.edgeDefaults.type = btn.dataset.edgeType;
-                    saveToStorage();
-                    updateGlobalEdgeUI();
-                    render();
-                });
-            });
-
-            // 전체 기본 가지 색상
-            document.querySelectorAll('.global-edge-color-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    pushHistory();
-                    state.edgeDefaults.color = btn.dataset.globalEdgeColor;
-                    saveToStorage();
-                    updateGlobalEdgeUI();
-                    render();
-                });
-            });
-            document.getElementById('global-edge-custom-color').addEventListener('input', (e) => {
-                state.edgeDefaults.color = e.target.value;
-                saveToStorage();
-                updateGlobalEdgeUI();
-                render();
-            });
-
-            // 전체 기본 가지 굵기
-            document.getElementById('global-edge-width-slider').addEventListener('input', (e) => {
-                state.edgeDefaults.width = Number(e.target.value);
-                saveToStorage();
-                updateGlobalEdgeUI();
-                render();
-            });
-
-            // 개별 지정된 모든 가지 스타일 초기화
-            document.getElementById('btn-reset-all-edges').addEventListener('click', () => {
-                pushHistory();
-                Object.values(state.nodes).forEach(n => {
-                    n.edgeColor = null;
-                    n.edgeWidth = null;
-                });
-                state.edgeDefaults = { color: 'auto', width: 2.5, type: 'bezier' };
-                saveToStorage();
-                updateGlobalEdgeUI();
-                render();
-                showToast('모든 가지 스타일이 기본값으로 초기화되었습니다');
-            });
-
             // 컴퓨터 설치 폰트(글꼴) 변경 - 메모장 스타일 목록, PC 글꼴 불러오기, 한글/영문 폰트명 매핑 지원
             const FONT_ALIAS_MAP = {
                 '맑은 고딕': ['Malgun Gothic', '맑은 고딕'],
@@ -3218,6 +3395,62 @@
                 }
             });
             fontPickerPopover.addEventListener('click', (e) => e.stopPropagation());
+
+            // 글꼴 선택 팝오버 크기 자유 조절 (우측 하단 핸들 드래그)
+            const fontPickerResizeHandle = document.getElementById('font-picker-resize-handle');
+            if (fontPickerResizeHandle && fontPickerPopover) {
+                let isResizingFontPicker = false;
+                let resizeStartX = 0;
+                let resizeStartY = 0;
+                let startBoxW = 0;
+                let startBoxH = 0;
+
+                const startResizeFontPicker = (clientX, clientY) => {
+                    const rect = fontPickerPopover.getBoundingClientRect();
+                    isResizingFontPicker = true;
+                    resizeStartX = clientX;
+                    resizeStartY = clientY;
+                    startBoxW = rect.width;
+                    startBoxH = rect.height;
+                };
+
+                const moveResizeFontPicker = (clientX, clientY) => {
+                    if (!isResizingFontPicker) return;
+                    const maxW = Math.min(720, window.innerWidth - 32);
+                    const maxH = Math.max(300, window.innerHeight - 120);
+                    const nextW = Math.min(maxW, Math.max(260, startBoxW + (clientX - resizeStartX)));
+                    const nextH = Math.min(maxH, Math.max(280, startBoxH + (clientY - resizeStartY)));
+                    fontPickerPopover.style.width = `${Math.round(nextW)}px`;
+                    fontPickerPopover.style.height = `${Math.round(nextH)}px`;
+                };
+
+                const endResizeFontPicker = () => {
+                    isResizingFontPicker = false;
+                };
+
+                fontPickerResizeHandle.addEventListener('mousedown', (e) => {
+                    if (e.button !== 0) return;
+                    e.stopPropagation();
+                    e.preventDefault();
+                    startResizeFontPicker(e.clientX, e.clientY);
+                });
+
+                fontPickerResizeHandle.addEventListener('touchstart', (e) => {
+                    if (e.touches.length !== 1) return;
+                    e.stopPropagation();
+                    startResizeFontPicker(e.touches[0].clientX, e.touches[0].clientY);
+                }, { passive: true });
+
+                window.addEventListener('mousemove', (e) => moveResizeFontPicker(e.clientX, e.clientY));
+                window.addEventListener('touchmove', (e) => {
+                    if (isResizingFontPicker && e.touches.length === 1) {
+                        moveResizeFontPicker(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                }, { passive: true });
+
+                window.addEventListener('mouseup', endResizeFontPicker);
+                window.addEventListener('touchend', endResizeFontPicker);
+            }
 
             document.getElementById('btn-load-system-fonts').addEventListener('click', async () => {
                 if (!('queryLocalFonts' in window)) {
@@ -3738,37 +3971,12 @@
 
             document.getElementById('btn-exit-pen').addEventListener('click', () => setCanvasTool('select'));
 
-            // 템플릿 드롭다운
-            const templatesMenu = document.getElementById('templates-menu');
-            document.getElementById('btn-templates').addEventListener('click', (e) => {
-                e.stopPropagation();
-                templatesMenu.classList.toggle('hidden');
-                fileDropdown.classList.add('hidden');
-                globalEdgeMenu.classList.add('hidden');
-            });
-
-            document.querySelectorAll('.template-item').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const key = btn.dataset.template;
-                    templatesMenu.classList.add('hidden');
-                    showConfirm(
-                        '새 마인드맵 불러오기',
-                        '현재 작업 중인 내용이 선택한 템플릿으로 교체됩니다. 계속하시겠습니까?',
-                        () => {
-                            applyTemplate(key, true);
-                            showToast('새 템플릿이 적용되었습니다');
-                        }
-                    );
-                });
-            });
-
             // 파일 드롭다운 (JSON 내보내기/불러오기)
             const fileDropdown = document.getElementById('file-dropdown');
             document.getElementById('btn-file-menu').addEventListener('click', (e) => {
                 e.stopPropagation();
                 fileDropdown.classList.toggle('hidden');
-                templatesMenu.classList.add('hidden');
-                globalEdgeMenu.classList.add('hidden');
+                autoLayoutMenu.classList.add('hidden');
             });
 
             document.getElementById('btn-export-json').addEventListener('click', () => {
@@ -3884,6 +4092,52 @@
             });
             document.getElementById('btn-fit-view').addEventListener('click', () => fitToScreen(true));
 
+            // 줌 배율 숫자 더블클릭 시 직접 입력 모드 전환
+            const applyCustomZoomInput = () => {
+                if (!zoomLevelInput || zoomLevelInput.classList.contains('hidden')) return;
+                const rawPercent = parseFloat(zoomLevelInput.value);
+                zoomLevelInput.classList.add('hidden');
+                zoomLevelText.classList.remove('hidden');
+
+                if (!isNaN(rawPercent)) {
+                    const clampedPercent = Math.min(250, Math.max(25, Math.round(rawPercent)));
+                    const nextZoom = +(clampedPercent / 100).toFixed(2);
+                    const centerX = window.innerWidth / 2;
+                    const centerY = window.innerHeight / 2;
+
+                    state.pan.x = centerX - (centerX - state.pan.x) * (nextZoom / state.zoom);
+                    state.pan.y = centerY - (centerY - state.pan.y) * (nextZoom / state.zoom);
+                    state.zoom = nextZoom;
+                    updateWorldTransform();
+                }
+            };
+
+            if (zoomLevelText && zoomLevelInput) {
+                zoomLevelText.addEventListener('dblclick', (e) => {
+                    e.stopPropagation();
+                    zoomLevelInput.value = Math.round(state.zoom * 100);
+                    zoomLevelText.classList.add('hidden');
+                    zoomLevelInput.classList.remove('hidden');
+                    zoomLevelInput.focus();
+                    zoomLevelInput.select();
+                });
+
+                zoomLevelInput.addEventListener('keydown', (e) => {
+                    e.stopPropagation();
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        applyCustomZoomInput();
+                    } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        zoomLevelInput.classList.add('hidden');
+                        zoomLevelText.classList.remove('hidden');
+                    }
+                });
+
+                zoomLevelInput.addEventListener('blur', applyCustomZoomInput);
+                zoomLevelInput.addEventListener('mousedown', (e) => e.stopPropagation());
+            }
+
             // 마우스 휠 확대/축소
             canvasContainer.addEventListener('wheel', (e) => {
                 e.preventDefault();
@@ -3903,9 +4157,8 @@
 
             // 바깥 영역 클릭 시 열린 드롭다운/팝오버 닫기
             window.addEventListener('click', () => {
-                templatesMenu.classList.add('hidden');
+                autoLayoutMenu.classList.add('hidden');
                 fileDropdown.classList.add('hidden');
-                globalEdgeMenu.classList.add('hidden');
                 nodeEdgePopover.classList.add('hidden');
                 nodeImagePopover.classList.add('hidden');
                 fontPickerPopover.classList.add('hidden');
